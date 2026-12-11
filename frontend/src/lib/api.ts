@@ -1,3 +1,19 @@
+export type ProviderId = "openai" | "claude" | "perplexity";
+
+export type ProviderStatus = {
+  id: ProviderId;
+  name: string;
+  configured: boolean;
+  default: boolean;
+};
+
+export type Citation = {
+  url: string;
+  title?: string | null;
+  snippet?: string | null;
+  date?: string | null;
+};
+
 export type Conversation = {
   id: string;
   title: string;
@@ -10,6 +26,7 @@ export type Message = {
   conversation_id: string;
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  citations?: Citation[];
   created_at: string;
 };
 
@@ -21,9 +38,11 @@ export type SendMessageResult = {
   conversation_id: string;
   user_message: Message;
   assistant_message: Message;
+  provider: ProviderId;
   model: string;
   input_tokens: number | null;
   output_tokens: number | null;
+  citations: Citation[];
 };
 
 const API_BASE_URL = (
@@ -62,6 +81,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+export function listProviders(): Promise<ProviderStatus[]> {
+  return request<ProviderStatus[]>("/providers");
+}
+
 export function listConversations(): Promise<Conversation[]> {
   return request<Conversation[]>("/conversations");
 }
@@ -79,10 +102,11 @@ export function getConversation(id: string): Promise<ConversationDetail> {
 
 export function sendMessage(
   id: string,
-  content: string
+  content: string,
+  provider: ProviderId
 ): Promise<SendMessageResult> {
   return request<SendMessageResult>(`/conversations/${id}/messages`, {
     method: "POST",
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, provider }),
   });
 }
