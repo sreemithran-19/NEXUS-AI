@@ -23,7 +23,7 @@ The repository now contains:
 - Provider-independent model interface and OpenAI Responses API adapter
 - Persistent conversation endpoints and bounded recent-message context
 - Responsive Next.js chat interface with conversation sidebar, history, composer, and error states
-- Mock-based backend tests and GitHub Actions backend validation workflow
+- Mock-based backend tests and GitHub Actions checks for PostgreSQL migrations, backend tests, frontend type-checking, and production build
 
 The actual OpenAI call requires an API key and an explicit model ID in `backend/.env`. No model ID is assumed by the code. The memory system, project workspaces, voice, and agent orchestration are not implemented yet.
 
