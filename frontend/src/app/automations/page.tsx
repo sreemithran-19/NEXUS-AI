@@ -20,9 +20,7 @@ export default function AutomationsPage() {
   const [workflows, setWorkflows] = useState<AutomationWorkflow[]>([]);
   const [executions, setExecutions] = useState<AutomationExecution[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
-  const [payloadText, setPayloadText] = useState('{
-  "source": "NEXUS AI"
-}');
+  const [payloadText, setPayloadText] = useState("{\\n  \\"source\\": \\"NEXUS AI\\"\\n}");
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
