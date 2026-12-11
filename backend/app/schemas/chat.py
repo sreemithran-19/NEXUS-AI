@@ -42,6 +42,7 @@ class MessageRead(BaseModel):
     conversation_id: UUID
     role: str
     content: str
+    citations: list[CitationRead] = Field(default_factory=list)
     created_at: datetime
 
 
