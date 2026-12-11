@@ -80,6 +80,7 @@ async def send_message(
     assistant_message = Message(
         role="assistant",
         content=reply.text,
+        citations=reply.citations,
         created_at=datetime.now(timezone.utc),
     )
     conversation.messages.append(assistant_message)
