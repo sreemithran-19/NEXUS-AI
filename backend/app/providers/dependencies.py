@@ -6,7 +6,7 @@ from app.providers.openai_provider import OpenAIProvider
 
 
 @lru_cache
- def _provider() -> OpenAIProvider:
+def _provider() -> OpenAIProvider:
     return OpenAIProvider()
 
 
