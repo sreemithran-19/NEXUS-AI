@@ -1,0 +1,86 @@
+export type Conversation = {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Message = {
+  id: string;
+  conversation_id: string;
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  created_at: string;
+};
+
+export type ConversationDetail = Conversation & {
+  messages: Message[];
+};
+
+export type SendMessageResult = {
+  conversation_id: string;
+  user_message: Message;
+  assistant_message: Message;
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+};
+
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api"
+).replace(/\/$/, "");
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new Error(
+      "Cannot reach the NEXUS backend. Start the API at http://localhost:8000."
+    );
+  }
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail =
+      body && typeof body.detail === "string"
+        ? body.detail
+        : `Request failed (${response.status}).`;
+    throw new Error(detail);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function listConversations(): Promise<Conversation[]> {
+  return request<Conversation[]>("/conversations");
+}
+
+export function createConversation(title: string): Promise<Conversation> {
+  return request<Conversation>("/conversations", {
+    method: "POST",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function getConversation(id: string): Promise<ConversationDetail> {
+  return request<ConversationDetail>(`/conversations/${id}`);
+}
+
+export function sendMessage(
+  id: string,
+  content: string
+): Promise<SendMessageResult> {
+  return request<SendMessageResult>(`/conversations/${id}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  });
+}
