@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.database.models import Conversation, Message
 from app.providers.base import ChatInput, ModelProvider, ModelReply
+from app.services.memory_service import format_memory_context, retrieve_relevant_memories
 
 MAX_CONTEXT_MESSAGES = 20
 
@@ -72,6 +73,11 @@ async def send_message(
         for item in history
         if item.role in {"system", "user", "assistant"}
     ]
+
+    relevant_memories = await retrieve_relevant_memories(session, content)
+    memory_context = format_memory_context(relevant_memories)
+    if memory_context:
+        model_messages.insert(0, ChatInput(role="system", content=memory_context))
 
     # The user's message is committed before the model call. A provider failure
     # leaves that message visible, but never creates a fabricated assistant reply.
