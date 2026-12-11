@@ -1,6 +1,6 @@
 """Provider-independent model request and response types."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, Sequence
 
 
@@ -16,6 +16,7 @@ class ModelReply:
     model: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    citations: list[dict[str, str]] = field(default_factory=list)
 
 
 class ProviderError(Exception):
