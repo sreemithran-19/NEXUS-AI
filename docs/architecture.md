@@ -1,18 +1,5 @@
 # NEXUS AI — Architecture Notes
 
-## Core request flow
-
-The intended chat flow is:
-
-1. The client sends a message to the FastAPI backend.
-2. The backend validates the request and loads bounded conversation context.
-3. The orchestrator selects the minimum required capability.
-4. A provider adapter calls the selected model.
-5. The backend validates and stores the result and any permitted tool events.
-6. The client receives the response and trace metadata suitable for display.
-
-Implement this as a simple persistent chat service before adding multi-agent orchestration.
-
 ## Current implementation
 
 - FastAPI application shell and health endpoint
@@ -21,8 +8,23 @@ Implement this as a simple persistent chat service before adding multi-agent orc
 - Conversation and Message ORM models
 - Alembic initial database schema migration
 - Local PostgreSQL/pgvector Docker Compose service
+- Provider-independent chat request/response contract
+- OpenAI Responses API adapter
+- Persistent conversation CRUD/read routes and message generation endpoint
+- Bounded recent-message context (20 messages)
+- User message persistence before model generation; no fabricated assistant reply on provider failure
 
-The API does not yet expose conversation CRUD or model-backed chat endpoints.
+The service currently has a single local development user model: authentication and multi-user isolation must be implemented before exposing it beyond localhost.
+
+## Core request flow
+
+1. The client sends a message to the FastAPI backend.
+2. The backend validates the request and loads up to the most recent 20 conversation messages.
+3. The provider adapter calls the configured model.
+4. The backend stores the assistant response after successful generation.
+5. The client receives the response and trace metadata.
+
+Implement this as a persistent chat service before adding multi-agent orchestration.
 
 ## Planned modules
 
