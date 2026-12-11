@@ -259,3 +259,60 @@ button { cursor: pointer; }
   .management-card { padding: 15px; }
   .payload-footer { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Memory manager */
+.topbar-actions { display: flex; align-items: center; gap: 15px; }
+.memory-search-card { margin-bottom: 15px; padding: 14px; }
+.memory-search { display: grid; grid-template-columns: minmax(180px, 1fr) 160px 140px auto; gap: 9px; }
+.memory-search .memory-input, .memory-search .memory-select { min-height: 38px; padding: 0 11px; }
+.memory-grid { grid-template-columns: 1.05fr 0.95fr; }
+.memory-list { display: flex; flex-direction: column; gap: 9px; max-height: 760px; overflow-y: auto; }
+.memory-item { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,0.02); }
+.memory-item.selected { border-color: rgba(169, 156, 255, 0.42); background: rgba(143, 124, 240, 0.075); }
+.memory-item-main { display: block; width: 100%; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
+.memory-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.memory-item-top strong { color: #e6eafa; font-size: 11px; line-height: 1.5; }
+.memory-item-main p { display: -webkit-box; overflow: hidden; margin: 7px 0 10px; color: #9aa7bf; font-size: 10px; line-height: 1.7; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.memory-item-meta { display: flex; flex-wrap: wrap; gap: 7px; color: #6f7c95; font-size: 8px; }
+.memory-item-meta span { padding-right: 7px; border-right: 1px solid var(--border); }
+.memory-item-meta span:last-child { border-right: 0; }
+.memory-status { padding: 4px 7px; border: 1px solid var(--border); border-radius: 20px; color: #d5c9a0; font-size: 8px; text-transform: uppercase; white-space: nowrap; }
+.memory-status.confirmed { border-color: rgba(100, 216, 161, 0.2); color: #8ee5bb; background: rgba(100, 216, 161, 0.06); }
+.memory-status.archived { color: #8793a8; }
+.memory-item-actions { display: flex; gap: 7px; margin-top: 10px; }
+.memory-item-actions button { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; color: #b8abff; background: transparent; font-size: 8px; }
+.memory-item-actions button:hover { border-color: rgba(169, 156, 255, 0.4); background: rgba(143, 124, 240, 0.07); }
+.memory-item-actions button.danger-action { color: #ff9aab; }
+.memory-form { display: flex; flex-direction: column; }
+.memory-form .field-label { margin-top: 12px; }
+.memory-input, .memory-select { min-height: 39px; padding: 0 11px; }
+.memory-select { appearance: auto; }
+.memory-textarea { min-height: 135px; padding: 12px; resize: vertical; line-height: 1.7; }
+.memory-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.memory-form-row > div { min-width: 0; }
+.confidence-row { margin-top: 13px; }
+.confidence-row .field-label { display: flex; justify-content: space-between; margin: 0 0 7px; }
+.confidence-row strong { color: #c0b4ff; }
+.confidence-row input { width: 100%; accent-color: #9b8cff; }
+.memory-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.secondary-action { padding: 10px 13px; border: 1px solid var(--border); border-radius: 8px; color: #a8b3c9; background: transparent; font-size: 10px; }
+.memory-footnote { margin: 14px 2px 0; color: #74819a; font-size: 9px; line-height: 1.7; }
+.save-memory-action { margin-top: 11px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; color: #b9adff; background: rgba(143, 124, 240, 0.06); font-size: 9px; }
+.save-memory-action:disabled { cursor: default; color: #7d9f8d; border-color: rgba(100, 216, 161, 0.14); background: rgba(100, 216, 161, 0.05); }
+
+@media (max-width: 900px) {
+  .memory-search { grid-template-columns: 1fr 1fr; }
+  .memory-search .memory-input { grid-column: 1 / -1; }
+  .memory-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .topbar-actions { gap: 7px; }
+  .topbar-actions .management-nav { display: none; }
+}
+@media (max-width: 480px) {
+  .memory-search { grid-template-columns: 1fr; }
+  .memory-search .memory-input { grid-column: auto; }
+  .memory-form-row { grid-template-columns: 1fr; gap: 0; }
+  .memory-item-actions { flex-wrap: wrap; }
+}
