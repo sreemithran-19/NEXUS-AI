@@ -35,6 +35,13 @@ class MessageCreate(BaseModel):
         return value
 
 
+class CitationRead(BaseModel):
+    url: str
+    title: str | None = None
+    snippet: str | None = None
+    date: str | None = None
+
+
 class MessageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,13 +71,6 @@ class ProviderStatus(BaseModel):
     name: str
     configured: bool
     default: bool = False
-
-
-class CitationRead(BaseModel):
-    url: str
-    title: str | None = None
-    snippet: str | None = None
-    date: str | None = None
 
 
 class SendMessageResponse(BaseModel):
