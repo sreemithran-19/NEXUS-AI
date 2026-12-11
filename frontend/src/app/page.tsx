@@ -9,7 +9,9 @@ import {
   getConversation,
   listConversations,
   sendMessage,
+  listProviders,
 } from "@/lib/api";
+import type { ProviderId, ProviderStatus } from "@/lib/api";
 
 function displayTime(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -26,6 +28,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [providerOptions, setProviderOptions] = useState<ProviderStatus[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<ProviderId>("openai");
 
   async function refreshConversations() {
     const items = await listConversations();
@@ -51,9 +55,18 @@ export default function HomePage() {
 
     async function initialize() {
       try {
-        const items = await listConversations();
+        const [items, availableProviders] = await Promise.all([
+          listConversations(),
+          listProviders(),
+        ]);
         if (cancelled) return;
         setConversations(items);
+        setProviderOptions(availableProviders);
+        const preferredProvider =
+          availableProviders.find((item) => item.default && item.configured) ??
+          availableProviders.find((item) => item.configured) ??
+          availableProviders.find((item) => item.default);
+        if (preferredProvider) setSelectedProvider(preferredProvider.id);
         if (items.length > 0) {
           setActiveId(items[0].id);
           const detail = await getConversation(items[0].id);
@@ -102,7 +115,7 @@ export default function HomePage() {
         setActiveId(created.id);
       }
 
-      const result = await sendMessage(conversationId, content);
+      const result = await sendMessage(conversationId, content, selectedProvider);
       setMessages((current) => [
         ...current,
         result.user_message,
@@ -230,6 +243,22 @@ export default function HomePage() {
                       <span>{displayTime(message.created_at)}</span>
                     </div>
                     <div className="message-bubble">{message.content}</div>
+                    {message.citations && message.citations.length > 0 && (
+                      <div className="citation-list" aria-label="Research sources">
+                        <span className="citation-heading">SOURCES</span>
+                        {message.citations.map((citation) => (
+                          <a
+                            key={citation.url}
+                            href={citation.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="citation-link"
+                          >
+                            {citation.title || new URL(citation.url).hostname}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   {message.role === "user" && <div className="user-avatar">Y</div>}
                 </article>
@@ -266,17 +295,42 @@ export default function HomePage() {
               aria-label="Message NEXUS"
             />
             <div className="composer-bottom">
-              <span className="composer-hint">Enter to send · Shift + Enter for a new line</span>
+              <div className="composer-tools">
+                <label className="provider-control">
+                  <span>MODEL</span>
+                  <select
+                    value={selectedProvider}
+                    onChange={(event) => setSelectedProvider(event.target.value as ProviderId)}
+                    aria-label="Choose AI provider"
+                  >
+                    {providerOptions.map((provider) => (
+                      <option
+                        key={provider.id}
+                        value={provider.id}
+                        disabled={!provider.configured}
+                      >
+                        {provider.name}{provider.configured ? "" : " · add API key"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="composer-hint">Enter to send · Shift + Enter for a new line</span>
+              </div>
               <button
                 className="send-button"
                 type="submit"
-                disabled={!draft.trim() || sending}
+                disabled={!draft.trim() || sending || !providerOptions.find((item) => item.id === selectedProvider)?.configured}
                 aria-label="Send message"
               >
                 {sending ? "…" : "↑"}
               </button>
             </div>
           </form>
+          {!providerOptions.find((item) => item.id === selectedProvider)?.configured && (
+            <p className="provider-warning">
+              Add the selected provider&apos;s API key and model settings in backend/.env to enable chat.
+            </p>
+          )}
           <p className="disclaimer">
             NEXUS can make mistakes. Review important information before acting on it.
           </p>
