@@ -46,6 +46,13 @@ async def create_memory_from_message(
     if message is None or message.role not in {"user", "assistant"}:
         return None
 
+    existing_result = await session.execute(
+        select(MemoryItem).where(MemoryItem.source_message_id == message.id)
+    )
+    existing = existing_result.scalar_one_or_none()
+    if existing is not None:
+        return existing
+
     normalized_content = message.content.strip()
     if not normalized_content:
         return None
