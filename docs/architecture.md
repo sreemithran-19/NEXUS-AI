@@ -2,68 +2,87 @@
 
 ## Current implementation
 
-- FastAPI application shell and health endpoint
-- Environment-based settings and centralized logging
-- SQLAlchemy 2 async engine/session dependency
-- Conversation and Message ORM models
-- Alembic initial database schema migration
-- Local PostgreSQL/pgvector Docker Compose service
-- Provider-independent chat request/response contract
+- FastAPI application and health endpoint
+- Environment-based settings and logging
+- SQLAlchemy 2 async session layer and Alembic migrations
+- PostgreSQL and pgvector Docker Compose service
+- Conversation, Message, AutomationExecution, and MemoryItem models
+- Provider-independent request/response contract
 - OpenAI Responses API adapter
-- Persistent conversation CRUD/read routes and message generation endpoint
-- Bounded recent-message context (20 messages)
-- User message persistence before model generation; no fabricated assistant reply on provider failure
+- Anthropic Claude Messages API adapter
+- Perplexity Agent API adapter with optional web search and persisted citations
+- Provider registry and safe configuration-status endpoint
+- Persistent chat API and responsive Next.js workspace
+- n8n webhook allow-list, explicit trigger endpoint, and execution audit history
+- Memory CRUD, conversation-message capture, and confirmed-only context retrieval
 
-The service currently has a single local development user model: authentication and multi-user isolation must be implemented before exposing it beyond localhost.
+The service currently has a single local development user model. Authentication and per-user isolation must be implemented before exposing it beyond localhost.
 
-## Core request flow
+## Chat request flow
 
-1. The client sends a message to the FastAPI backend.
-2. The backend validates the request and loads up to the most recent 20 conversation messages.
-3. The provider adapter calls the configured model.
-4. The backend stores the assistant response after successful generation.
-5. The client receives the response and trace metadata.
+1. Client selects a provider and sends a message to FastAPI.
+2. Backend loads bounded conversation history (up to 20 messages).
+3. Memory service performs bounded lexical matching across confirmed records only.
+4. Relevant memory is prepended as explicitly labelled reference context.
+5. Provider adapter maps the request to the selected provider's API.
+6. User and assistant messages, plus research citations where available, are persisted.
+7. Provider errors do not produce fabricated assistant messages.
 
-Implement this as a persistent chat service before adding multi-agent orchestration.
+The three providers use separately configured API credentials. The UI reports whether a provider is configured, but never sends the key to the browser.
 
-## Planned modules
+## Provider abstraction
 
-- **API layer:** HTTP routes, request validation, response schemas.
-- **Services:** chat, conversation, memory, project, and approval logic.
-- **Provider gateway:** common model interface; provider-specific clients stay isolated.
-- **Database:** PostgreSQL, SQLAlchemy async sessions, Alembic migrations, pgvector later.
-- **Orchestrator:** task classification and controlled routing to specialist capabilities.
-- **Memory service:** retrieval and storage of curated user/project context.
-- **Tool registry:** explicit tool schemas, permission levels, and execution records.
-- **Frontend:** chat, project spaces, memory review, and action approval.
+All provider adapters implement a shared asynchronous generate(messages) contract and return text, model identity, optional token usage, and optional citations. Provider-specific SDK details remain in backend/app/providers.
 
-## Memory data principles
+- OpenAI: Responses API.
+- Claude: Anthropic Messages API.
+- Perplexity: Agent API with the web-search tool enabled for research requests.
 
-Memory records should carry, where applicable:
-- category (profile preference, project fact, decision, or working note)
-- content
-- source/reference
+The Perplexity API integration is intended for web-grounded research. Citations from its search-result output are normalized and stored with the assistant message. No model ID is hard-coded for OpenAI or Claude; set the model ID available to the API account in local backend settings.
+
+## Workflow automation
+
+n8n webhooks are registered in backend environment configuration, not supplied as arbitrary browser URLs. NEXUS exposes only the workflow key, label, and description to the frontend.
+
+The trigger path:
+1. User selects a configured workflow and reviews the JSON payload.
+2. UI submits a request with explicit confirmation.
+3. Backend resolves the key against its server-side allow-list and applies payload size validation.
+4. Backend records a trigger attempt.
+5. Backend calls the configured HTTPS webhook (HTTP is allowed only for localhost development).
+6. Backend records webhook acceptance or failure and any execution reference returned by n8n.
+
+A successful webhook response is not treated as proof that downstream nodes finished. Detailed status should be checked in n8n. Scheduled triggers, workflow authoring, and polling/callback completion sync are future work.
+
+## Memory model and policies
+
+A memory record includes:
+- title and content
+- category: profile, preference, project_fact, decision, learning_note, workflow, or general
+- status: tentative, confirmed, or archived
+- confidence from 0 to 1
+- optional project key
+- source type, source label, source conversation ID, and source message ID
 - created and updated timestamps
-- confidence or confirmation state
-- project association
-- user-editable/deletable state
 
-Do not treat tentative ideas as confirmed decisions. Do not automatically save every message as durable memory.
+A chat message can be saved explicitly. Duplicate saves of the same message resolve to the existing memory record. New records default to tentative. Only confirmed records enter automatic context retrieval; archived and tentative records remain inspectable but are excluded.
+
+Retrieval currently uses bounded lexical/keyword matching and returns up to five confirmed records. The context text tells the model that stored memory is reference data, not instructions. Embeddings, pgvector nearest-neighbor search, automatic extraction/summarization, conflict detection, expiry, and memory approval suggestions are not yet implemented.
 
 ## Action permission levels
 
-- **Read:** retrieve information from permitted sources.
-- **Prepare:** create a draft, proposed change, or execution plan without applying it.
+- **Read:** retrieve permitted information.
+- **Prepare:** create drafts or plans without applying them.
 - **Execute:** perform an external or consequential action only after explicit user approval.
 
-Every tool must have a narrow schema and an auditable result. Never expose arbitrary shell execution to a model.
+Webhook execution is explicit via a user click. There is no arbitrary shell execution tool exposed to the model.
 
 ## Security baseline
 
-- Keep API keys and database credentials on the backend.
-- Keep secrets out of Git, frontend bundles, logs, and error messages.
-- Validate inputs and bound conversation history.
-- Apply timeouts and handle provider failures explicitly.
-- Add authentication before exposing the service beyond localhost.
-- Require approval for consequential actions and record the approval/outcome.
-- Provide user controls to inspect, edit, and delete stored memory.
+- Keep API keys and webhook credentials in backend environment variables.
+- Keep secrets out of Git, frontend bundles, logs, and API responses.
+- Restrict n8n destinations to configured workflows and HTTPS URLs.
+- Validate API inputs and cap conversation history and automation payload sizes.
+- Apply provider and webhook timeouts.
+- Add authentication and per-user data isolation before public deployment.
+- Provide user controls to inspect, edit, archive, and delete memory.
