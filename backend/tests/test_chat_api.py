@@ -1,0 +1,112 @@
+"""API tests for conversation persistence and provider failures."""
+
+from collections.abc import AsyncIterator
+
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from app.database.base import Base
+from app.database.connection import get_db_session
+from app.main import app
+from app.providers.base import ChatInput, ModelReply, ProviderError
+from app.providers.dependencies import get_model_provider
+
+
+class FakeProvider:
+    async def generate(self, messages: list[ChatInput]) -> ModelReply:
+        assert messages
+        return ModelReply(
+            text="Mock assistant response",
+            model="mock-model",
+            input_tokens=4,
+            output_tokens=3,
+        )
+
+
+class FailingProvider:
+    async def generate(self, messages: list[ChatInput]) -> ModelReply:
+        raise ProviderError("Simulated provider failure")
+
+
+@pytest_asyncio.fixture
+async def api_client() -> AsyncIterator[AsyncClient]:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_session():
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db_session] = override_session
+    app.dependency_overrides[get_model_provider] = lambda: FakeProvider()
+
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://nexus.test",
+        ) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_conversation_can_be_created_and_chatted_with(api_client: AsyncClient) -> None:
+    created = await api_client.post(
+        "/api/conversations",
+        json={"title": "NEXUS conversation"},
+    )
+    assert created.status_code == 201
+    conversation_id = created.json()["id"]
+
+    sent = await api_client.post(
+        f"/api/conversations/{conversation_id}/messages",
+        json={"content": "Hello NEXUS"},
+    )
+    assert sent.status_code == 200
+    body = sent.json()
+    assert body["assistant_message"]["content"] == "Mock assistant response"
+    assert body["model"] == "mock-model"
+
+    detail = await api_client.get(f"/api/conversations/{conversation_id}")
+    assert detail.status_code == 200
+    assert [item["role"] for item in detail.json()["messages"]] == ["user", "assistant"]
+
+
+@pytest.mark.asyncio
+async def test_provider_failure_preserves_user_message_without_fake_reply(
+    api_client: AsyncClient,
+) -> None:
+    created = await api_client.post("/api/conversations", json={"title": "Failure case"})
+    conversation_id = created.json()["id"]
+    app.dependency_overrides[get_model_provider] = lambda: FailingProvider()
+
+    response = await api_client.post(
+        f"/api/conversations/{conversation_id}/messages",
+        json={"content": "This should be saved"},
+    )
+    assert response.status_code == 502
+
+    detail = await api_client.get(f"/api/conversations/{conversation_id}")
+    messages = detail.json()["messages"]
+    assert len(messages) == 1
+    assert messages[0]["role"] == "user"
+    assert messages[0]["content"] == "This should be saved"
+
+
+@pytest.mark.asyncio
+async def test_blank_message_is_rejected(api_client: AsyncClient) -> None:
+    created = await api_client.post("/api/conversations", json={"title": "Validation"})
+    conversation_id = created.json()["id"]
+
+    response = await api_client.post(
+        f"/api/conversations/{conversation_id}/messages",
+        json={"content": "   "},
+    )
+    assert response.status_code == 422
