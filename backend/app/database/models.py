@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, Uuid, func
+from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -84,3 +84,54 @@ class AutomationExecution(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+
+class MemoryItem(Base):
+    """Inspectable, user-controlled long-term memory record."""
+
+    __tablename__ = "memory_items"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('profile', 'preference', 'project_fact', 'decision', 'learning_note', 'workflow', 'general')",
+            name="ck_memory_items_category",
+        ),
+        CheckConstraint(
+            "status IN ('confirmed', 'tentative', 'archived')",
+            name="ck_memory_items_status",
+        ),
+        CheckConstraint(
+            "source_type IN ('manual', 'conversation')",
+            name="ck_memory_items_source_type",
+        ),
+        CheckConstraint(
+            "confidence >= 0.0 AND confidence <= 1.0",
+            name="ck_memory_items_confidence",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="tentative", index=True)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.75)
+    project_key: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    source_type: Mapped[str] = mapped_column(String(16), nullable=False, default="manual")
+    source_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    source_conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("messages.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
