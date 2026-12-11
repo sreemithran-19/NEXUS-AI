@@ -151,3 +151,89 @@ export function triggerAutomation(
     }
   );
 }
+
+
+export type MemoryCategory =
+  | "profile"
+  | "preference"
+  | "project_fact"
+  | "decision"
+  | "learning_note"
+  | "workflow"
+  | "general";
+
+export type MemoryStatus = "confirmed" | "tentative" | "archived";
+
+export type MemoryRecord = {
+  id: string;
+  title: string;
+  content: string;
+  category: MemoryCategory;
+  status: MemoryStatus;
+  confidence: number;
+  project_key: string | null;
+  source_type: "manual" | "conversation";
+  source_label: string | null;
+  source_conversation_id: string | null;
+  source_message_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MemoryDraft = {
+  title: string;
+  content: string;
+  category: MemoryCategory;
+  status: MemoryStatus;
+  confidence: number;
+  project_key: string | null;
+};
+
+export function listMemories(filters: {
+  q?: string;
+  category?: string;
+  status?: string;
+  project_key?: string;
+} = {}): Promise<MemoryRecord[]> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return request<MemoryRecord[]>(`/memories${query ? `?${query}` : ""}`);
+}
+
+export function createMemory(payload: MemoryDraft): Promise<MemoryRecord> {
+  return request<MemoryRecord>("/memories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMemory(
+  id: string,
+  payload: Partial<MemoryDraft>
+): Promise<MemoryRecord> {
+  return request<MemoryRecord>(`/memories/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteMemory(id: string): Promise<void> {
+  await request<null>(`/memories/${id}`, { method: "DELETE" });
+}
+
+export function saveMessageAsMemory(
+  messageId: string,
+  payload: {
+    category?: MemoryCategory;
+    status?: MemoryStatus;
+    project_key?: string | null;
+  } = {}
+): Promise<MemoryRecord> {
+  return request<MemoryRecord>(`/memories/from-message/${messageId}`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
