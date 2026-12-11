@@ -1,5 +1,7 @@
 """Tests for conversation persistence models using isolated SQLite."""
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
@@ -26,11 +28,20 @@ async def db_session():
 
 @pytest.mark.asyncio
 async def test_conversation_and_messages_round_trip(db_session) -> None:
+    started_at = datetime.now(timezone.utc)
     conversation = Conversation(title="NEXUS foundation")
     conversation.messages.extend(
         [
-            Message(role="user", content="Create the backend foundation"),
-            Message(role="assistant", content="Starting with the API shell"),
+            Message(
+                role="user",
+                content="Create the backend foundation",
+                created_at=started_at,
+            ),
+            Message(
+                role="assistant",
+                content="Starting with the API shell",
+                created_at=started_at + timedelta(microseconds=1),
+            ),
         ]
     )
     db_session.add(conversation)
