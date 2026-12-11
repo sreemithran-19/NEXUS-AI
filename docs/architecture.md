@@ -5,13 +5,24 @@
 The intended chat flow is:
 
 1. The client sends a message to the FastAPI backend.
-2. The backend authenticates/validates the request and loads the relevant conversation context.
+2. The backend validates the request and loads bounded conversation context.
 3. The orchestrator selects the minimum required capability.
 4. A provider adapter calls the selected model.
 5. The backend validates and stores the result and any permitted tool events.
 6. The client receives the response and trace metadata suitable for display.
 
-The first release should implement this as a simple chat service before adding multi-agent orchestration.
+Implement this as a simple persistent chat service before adding multi-agent orchestration.
+
+## Current implementation
+
+- FastAPI application shell and health endpoint
+- Environment-based settings and centralized logging
+- SQLAlchemy 2 async engine/session dependency
+- Conversation and Message ORM models
+- Alembic initial database schema migration
+- Local PostgreSQL/pgvector Docker Compose service
+
+The API does not yet expose conversation CRUD or model-backed chat endpoints.
 
 ## Planned modules
 
@@ -54,7 +65,3 @@ Every tool must have a narrow schema and an auditable result. Never expose arbit
 - Add authentication before exposing the service beyond localhost.
 - Require approval for consequential actions and record the approval/outcome.
 - Provide user controls to inspect, edit, and delete stored memory.
-
-## Current implementation boundary
-
-Milestone 1 provides only the FastAPI shell and health endpoint. Database persistence, model calls, memory, agents, and automation are not implemented yet.
