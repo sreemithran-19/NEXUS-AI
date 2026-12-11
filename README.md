@@ -12,7 +12,7 @@ A local-first personal intelligence workspace for project development, learning,
 
 ## Current implementation
 
-**Milestones 1–2 — Backend foundation and database layer**
+**Milestones 1–4 — Backend foundation, database, provider adapter, and persistent chat API**
 
 The repository now contains:
 - FastAPI application shell, environment settings, logging, CORS, and `GET /api/health`
@@ -20,9 +20,12 @@ The repository now contains:
 - SQLAlchemy 2 async engine/session dependency
 - Conversation and Message ORM models with UUID keys, timestamps, role validation, and cascading ownership
 - Alembic async migration environment and initial schema revision
-- Health endpoint tests and isolated async model tests using SQLite
+- Provider-independent model interface and OpenAI Responses API adapter
+- Persistent conversation endpoints and bounded recent-message context
+- Mock-based tests for database models, API routes, and the OpenAI adapter
+- GitHub Actions workflow for backend tests
 
-The chat API and OpenAI model adapter are **not implemented yet**. Those are the next milestones.
+The actual OpenAI call requires an API key and an explicit model ID in `backend/.env`. No model ID is assumed by the code. The browser UI, memory system, and agent orchestration are not implemented yet.
 
 ## Planned architecture
 
@@ -70,7 +73,13 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `backend/.env` and replace the password in `DATABASE_URL` with the same password used in the root `.env`. Keep any future provider API key in this backend-only file; never commit it.
+Edit `backend/.env` and replace the password in `DATABASE_URL` with the same password used in the root `.env`.
+
+To enable live model responses, add your OpenAI API key and choose a model ID enabled for your API project:
+- `OPENAI_API_KEY=...`
+- `OPENAI_MODEL=...`
+
+Keep these credentials in `backend/.env` only. Never put them in frontend code or commit them to Git. ChatGPT subscriptions and API usage are billed separately.
 
 ### 4. Apply the database migration
 
@@ -90,6 +99,12 @@ Open:
 - API health: http://localhost:8000/api/health
 - API documentation: http://localhost:8000/docs
 
+Available chat endpoints:
+- `POST /api/conversations` — create a conversation
+- `GET /api/conversations` — list conversations
+- `GET /api/conversations/{conversation_id}` — read a conversation and its messages
+- `POST /api/conversations/{conversation_id}/messages` — save a user message and request an assistant reply
+
 ### 6. Run the tests
 
 From the `backend` directory:
@@ -98,15 +113,15 @@ From the `backend` directory:
 pytest
 ```
 
-The database model tests use an isolated in-memory SQLite database, so they do not require a running PostgreSQL container.
+The automated tests use mock providers and an isolated in-memory SQLite database. They do not require a live OpenAI API key or a running PostgreSQL container.
 
 ## Development roadmap
 
 1. Backend foundation and health checks — committed
-2. PostgreSQL models, sessions, and Alembic migrations — committed; run locally to verify
-3. Provider-independent model interface and OpenAI adapter — next
-4. Persistent conversation/chat API
-5. Next.js chat interface
+2. Database models, sessions, and Alembic migrations — committed
+3. Provider interface and OpenAI adapter — committed
+4. Persistent conversation/chat API — committed
+5. Next.js chat interface — next
 6. Inspectable memory and project knowledge
 7. Agent orchestration, tool permissions, and audit trail
 8. Voice and n8n automation
