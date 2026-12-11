@@ -194,9 +194,16 @@ export default function HomePage() {
               {activeConversation?.title ?? "New conversation"}
             </span>
           </div>
-          <div className="connection-pill">
-            <span className="status-dot" />
-            Backend API
+          <div className="topbar-actions">
+            <nav className="management-nav" aria-label="Workspace navigation">
+              <a href="/">Chat</a>
+              <a href="/automations">Automations</a>
+              <a href="/memory">Memory</a>
+            </nav>
+            <div className="connection-pill">
+              <span className="status-dot" />
+              Backend API
+            </div>
           </div>
         </header>
 
