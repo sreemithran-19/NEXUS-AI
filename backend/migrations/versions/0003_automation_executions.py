@@ -34,7 +34,7 @@ def upgrade() -> None:
         ),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
-            "status IN ('triggered', 'failed')",
+            "status IN ('triggering', 'triggered', 'failed')",
             name="ck_automation_executions_status",
         ),
         sa.PrimaryKeyConstraint("id"),
