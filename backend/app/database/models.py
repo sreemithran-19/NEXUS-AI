@@ -67,7 +67,7 @@ class AutomationExecution(Base):
     __tablename__ = "automation_executions"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('triggered', 'failed')",
+            "status IN ('triggering', 'triggered', 'failed')",
             name="ck_automation_executions_status",
         ),
     )
