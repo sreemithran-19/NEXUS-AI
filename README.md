@@ -8,22 +8,21 @@ A local-first personal intelligence workspace for project development, learning,
 - **Useful memory, not indiscriminate logging:** store user-approved facts, project context, decisions, and source provenance with controls to inspect, edit, and delete.
 - **Semi-autonomous by design:** reading is low-risk; preparing drafts is separate from executing actions; consequential actions require explicit approval.
 - **Auditable tools:** record tool use and outcomes. Do not let a model execute arbitrary shell commands or silently perform external actions.
-- **Local-first foundation:** PostgreSQL is the planned local system of record, with pgvector available for later semantic retrieval.
+- **Local-first foundation:** PostgreSQL is the system of record, with pgvector reserved for later semantic retrieval.
 
-## Current milestone
+## Current implementation
 
-**Milestone 1 — Backend foundation**
+**Milestones 1–2 — Backend foundation and database layer**
 
-This commit establishes:
-- FastAPI application shell
-- Environment-based settings
-- Structured application logging
-- CORS for the local frontend
-- `GET /api/health`
-- Automated health endpoint test
-- Local PostgreSQL/pgvector Docker Compose configuration for the next database milestone
+The repository now contains:
+- FastAPI application shell, environment settings, logging, CORS, and `GET /api/health`
+- PostgreSQL/pgvector Docker Compose service
+- SQLAlchemy 2 async engine/session dependency
+- Conversation and Message ORM models with UUID keys, timestamps, role validation, and cascading ownership
+- Alembic async migration environment and initial schema revision
+- Health endpoint tests and isolated async model tests using SQLite
 
-The API does **not** connect to PostgreSQL yet. Database models, migrations, and persistence are the next milestone.
+The chat API and OpenAI model adapter are **not implemented yet**. Those are the next milestones.
 
 ## Planned architecture
 
@@ -43,7 +42,24 @@ git clone https://github.com/sreemithran-19/NEXUS-AI.git
 cd NEXUS-AI
 ```
 
-### 2. Create the backend environment
+### 2. Configure the local database
+
+At the repository root:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit the root `.env` and set a strong local-only `POSTGRES_PASSWORD`.
+
+Start PostgreSQL:
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+### 3. Configure and install the backend
 
 ```powershell
 cd backend
@@ -54,11 +70,17 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `backend/.env` before adding any provider credentials. Never commit a real API key.
+Edit `backend/.env` and replace the password in `DATABASE_URL` with the same password used in the root `.env`. Keep any future provider API key in this backend-only file; never commit it.
 
-### 3. Run the API
+### 4. Apply the database migration
 
 From the `backend` directory:
+
+```powershell
+alembic upgrade head
+```
+
+### 5. Run the API
 
 ```powershell
 uvicorn app.main:app --reload
@@ -68,7 +90,7 @@ Open:
 - API health: http://localhost:8000/api/health
 - API documentation: http://localhost:8000/docs
 
-### 4. Run the tests
+### 6. Run the tests
 
 From the `backend` directory:
 
@@ -76,22 +98,14 @@ From the `backend` directory:
 pytest
 ```
 
-### 5. Prepare the local database for the next milestone
-
-At the repository root, copy `.env.example` to `.env`, set a strong local-only `POSTGRES_PASSWORD`, then run:
-
-```powershell
-docker compose up -d
-```
-
-The database container is infrastructure preparation only in Milestone 1; the API will connect to it after the database milestone is implemented.
+The database model tests use an isolated in-memory SQLite database, so they do not require a running PostgreSQL container.
 
 ## Development roadmap
 
-1. Backend foundation and health checks — current
-2. PostgreSQL connection, models, and Alembic migrations
-3. Provider interface and OpenAI adapter
-4. Persistent conversations and chat API
+1. Backend foundation and health checks — committed
+2. PostgreSQL models, sessions, and Alembic migrations — committed; run locally to verify
+3. Provider-independent model interface and OpenAI adapter — next
+4. Persistent conversation/chat API
 5. Next.js chat interface
 6. Inspectable memory and project knowledge
 7. Agent orchestration, tool permissions, and audit trail
