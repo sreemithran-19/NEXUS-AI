@@ -22,6 +22,7 @@ class FakeProvider:
             model="mock-model",
             input_tokens=4,
             output_tokens=3,
+            citations=[{"url": "https://example.com/source", "title": "Example"}],
         )
 
 
@@ -78,10 +79,13 @@ async def test_conversation_can_be_created_and_chatted_with(api_client: AsyncCli
     assert body["assistant_message"]["content"] == "Mock assistant response"
     assert body["model"] == "mock-model"
     assert body["provider"] == "openai"
+    assert body["citations"][0]["url"] == "https://example.com/source"
 
     detail = await api_client.get(f"/api/conversations/{conversation_id}")
     assert detail.status_code == 200
-    assert [item["role"] for item in detail.json()["messages"]] == ["user", "assistant"]
+    saved_messages = detail.json()["messages"]
+    assert [item["role"] for item in saved_messages] == ["user", "assistant"]
+    assert saved_messages[1]["citations"][0]["url"] == "https://example.com/source"
 
 
 @pytest.mark.asyncio
