@@ -12,10 +12,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     frontend_origin: str = "http://localhost:3000"
 
-    # Reserved for the database and provider milestones.
+    # Database and model provider settings are backend-only.
     database_url: str = "postgresql+asyncpg://nexus_user:local_dev_only@localhost:5432/nexus"
     openai_api_key: str = ""
     openai_model: str = ""
+    openai_timeout_seconds: float = 60.0
 
     model_config = SettingsConfigDict(
         env_file=".env",
