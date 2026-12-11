@@ -12,7 +12,7 @@ A local-first personal intelligence workspace for project development, learning,
 
 ## Current implementation
 
-**Milestones 1–4 — Backend foundation, database, provider adapter, and persistent chat API**
+**Milestones 1–5 — Backend, database, provider adapter, chat API, and first web client**
 
 The repository now contains:
 - FastAPI application shell, environment settings, logging, CORS, and `GET /api/health`
@@ -22,10 +22,10 @@ The repository now contains:
 - Alembic async migration environment and initial schema revision
 - Provider-independent model interface and OpenAI Responses API adapter
 - Persistent conversation endpoints and bounded recent-message context
-- Mock-based tests for database models, API routes, and the OpenAI adapter
-- GitHub Actions workflow for backend tests
+- Responsive Next.js chat interface with conversation sidebar, history, composer, and error states
+- Mock-based backend tests and GitHub Actions backend validation workflow
 
-The actual OpenAI call requires an API key and an explicit model ID in `backend/.env`. No model ID is assumed by the code. The browser UI, memory system, and agent orchestration are not implemented yet.
+The actual OpenAI call requires an API key and an explicit model ID in `backend/.env`. No model ID is assumed by the code. The memory system, project workspaces, voice, and agent orchestration are not implemented yet.
 
 ## Planned architecture
 
@@ -81,17 +81,12 @@ To enable live model responses, add your OpenAI API key and choose a model ID en
 
 Keep these credentials in `backend/.env` only. Never put them in frontend code or commit them to Git. ChatGPT subscriptions and API usage are billed separately.
 
-### 4. Apply the database migration
+### 4. Apply the database migration and start the backend
 
 From the `backend` directory:
 
 ```powershell
 alembic upgrade head
-```
-
-### 5. Run the API
-
-```powershell
 uvicorn app.main:app --reload
 ```
 
@@ -99,21 +94,43 @@ Open:
 - API health: http://localhost:8000/api/health
 - API documentation: http://localhost:8000/docs
 
-Available chat endpoints:
-- `POST /api/conversations` — create a conversation
-- `GET /api/conversations` — list conversations
-- `GET /api/conversations/{conversation_id}` — read a conversation and its messages
-- `POST /api/conversations/{conversation_id}/messages` — save a user message and request an assistant reply
+### 5. Install and start the frontend
 
-### 6. Run the tests
+Open a second terminal at the repository root:
 
-From the `backend` directory:
+```powershell
+cd frontend
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+### 6. Run validation
+
+Backend (from `backend`):
 
 ```powershell
 pytest
 ```
 
-The automated tests use mock providers and an isolated in-memory SQLite database. They do not require a live OpenAI API key or a running PostgreSQL container.
+Frontend (from `frontend`):
+
+```powershell
+npm run typecheck
+npm run build
+```
+
+The backend automated tests use mock providers and an isolated in-memory SQLite database. They do not require a live OpenAI API key or PostgreSQL container.
+
+## API endpoints
+
+- `GET /api/health` — service health
+- `POST /api/conversations` — create a conversation
+- `GET /api/conversations` — list conversations
+- `GET /api/conversations/{conversation_id}` — read a conversation and its messages
+- `POST /api/conversations/{conversation_id}/messages` — save a user message and request an assistant reply
 
 ## Development roadmap
 
@@ -121,7 +138,7 @@ The automated tests use mock providers and an isolated in-memory SQLite database
 2. Database models, sessions, and Alembic migrations — committed
 3. Provider interface and OpenAI adapter — committed
 4. Persistent conversation/chat API — committed
-5. Next.js chat interface — next
+5. First responsive chat client — committed; validation pending
 6. Inspectable memory and project knowledge
 7. Agent orchestration, tool permissions, and audit trail
 8. Voice and n8n automation
