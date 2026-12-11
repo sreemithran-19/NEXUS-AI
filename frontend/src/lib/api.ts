@@ -110,3 +110,44 @@ export function sendMessage(
     body: JSON.stringify({ content, provider }),
   });
 }
+
+
+export type AutomationWorkflow = {
+  key: string;
+  name: string;
+  description: string;
+};
+
+export type AutomationExecution = {
+  id: string;
+  workflow_key: string;
+  workflow_name: string;
+  status: "triggering" | "triggered" | "failed";
+  payload_keys: string[];
+  external_execution_id: string | null;
+  http_status: number | null;
+  error_message: string | null;
+  created_at: string;
+  finished_at: string | null;
+};
+
+export function listAutomations(): Promise<AutomationWorkflow[]> {
+  return request<AutomationWorkflow[]>("/automations");
+}
+
+export function listAutomationExecutions(): Promise<AutomationExecution[]> {
+  return request<AutomationExecution[]>("/automations/executions");
+}
+
+export function triggerAutomation(
+  workflowKey: string,
+  payload: Record<string, unknown>
+): Promise<AutomationExecution> {
+  return request<AutomationExecution>(
+    `/automations/${encodeURIComponent(workflowKey)}/trigger`,
+    {
+      method: "POST",
+      body: JSON.stringify({ confirm: true, payload }),
+    }
+  );
+}
