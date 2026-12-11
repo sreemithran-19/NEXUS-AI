@@ -1,0 +1,286 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import {
+  Conversation,
+  Message,
+  createConversation,
+  getConversation,
+  listConversations,
+  sendMessage,
+} from "@/lib/api";
+
+function displayTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+export default function HomePage() {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function refreshConversations() {
+    const items = await listConversations();
+    setConversations(items);
+  }
+
+  async function openConversation(id: string) {
+    setActiveId(id);
+    setMessages([]);
+    setError("");
+    try {
+      const conversation = await getConversation(id);
+      setMessages(conversation.messages);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "Could not load conversation."
+      );
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initialize() {
+      try {
+        const items = await listConversations();
+        if (cancelled) return;
+        setConversations(items);
+        if (items.length > 0) {
+          setActiveId(items[0].id);
+          const detail = await getConversation(items[0].id);
+          if (!cancelled) setMessages(detail.messages);
+        }
+      } catch (reason) {
+        if (!cancelled) {
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "Could not connect to the NEXUS backend."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void initialize();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function startNewConversation() {
+    setActiveId(null);
+    setMessages([]);
+    setDraft("");
+    setError("");
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = draft.trim();
+    if (!content || sending) return;
+
+    setSending(true);
+    setError("");
+    let conversationId = activeId;
+
+    try {
+      if (!conversationId) {
+        const title = content.length > 42 ? `${content.slice(0, 39)}...` : content;
+        const created = await createConversation(title);
+        conversationId = created.id;
+        setActiveId(created.id);
+      }
+
+      const result = await sendMessage(conversationId, content);
+      setMessages((current) => [
+        ...current,
+        result.user_message,
+        result.assistant_message,
+      ]);
+      setDraft("");
+      await refreshConversations();
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "The message could not be sent."
+      );
+      if (conversationId) {
+        try {
+          const detail = await getConversation(conversationId);
+          setMessages(detail.messages);
+          await refreshConversations();
+        } catch {
+          // Keep the original error visible.
+        }
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const activeConversation = conversations.find(
+    (conversation) => conversation.id === activeId
+  );
+
+  return (
+    <main className="workspace">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">N</div>
+          <div>
+            <div className="brand-name">NEXUS</div>
+            <div className="brand-caption">PERSONAL INTELLIGENCE</div>
+          </div>
+        </div>
+
+        <button className="new-chat-button" onClick={startNewConversation}>
+          <span aria-hidden="true">＋</span>
+          New conversation
+        </button>
+
+        <div className="sidebar-label">RECENT</div>
+        <nav className="conversation-list" aria-label="Recent conversations">
+          {conversations.map((conversation) => (
+            <button
+              className={`conversation-item ${activeId === conversation.id ? "active" : ""}`}
+              key={conversation.id}
+              onClick={() => void openConversation(conversation.id)}
+            >
+              <span className="conversation-icon" aria-hidden="true">◌</span>
+              <span className="conversation-title">{conversation.title}</span>
+            </button>
+          ))}
+          {!loading && conversations.length === 0 && (
+            <p className="sidebar-empty">Your conversations will appear here.</p>
+          )}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="status-dot" />
+          <span>Local workspace</span>
+          <span className="version-label">v0.2</span>
+        </div>
+      </aside>
+
+      <section className="main-panel">
+        <header className="topbar">
+          <div className="topbar-context">
+            <span className="topbar-kicker">WORKSPACE</span>
+            <span className="topbar-divider">/</span>
+            <span className="topbar-title">
+              {activeConversation?.title ?? "New conversation"}
+            </span>
+          </div>
+          <div className="connection-pill">
+            <span className="status-dot" />
+            Backend API
+          </div>
+        </header>
+
+        <div className="chat-scroll-area">
+          {loading ? (
+            <div className="empty-state">
+              <div className="loader-orbit" />
+              <p>Connecting to your workspace...</p>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="welcome-state">
+              <div className="welcome-symbol">N</div>
+              <p className="eyebrow">YOUR PERSONAL INTELLIGENCE SPACE</p>
+              <h1>Think bigger.<br /><span>Build with clarity.</span></h1>
+              <p className="welcome-copy">
+                A workspace for your projects, research, learning, and ideas.
+                Start with a question or tell NEXUS what you are building.
+              </p>
+              <div className="suggestion-row">
+                <button onClick={() => setDraft("Help me plan my next project milestone.")}>
+                  Plan a project
+                </button>
+                <button onClick={() => setDraft("Explain a technical concept step by step.")}>
+                  Learn something
+                </button>
+                <button onClick={() => setDraft("Help me compare possible approaches to a problem.")}>
+                  Think through an idea
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="message-thread">
+              {messages.map((message) => (
+                <article
+                  className={`message-row ${message.role === "user" ? "user-row" : "assistant-row"}`}
+                  key={message.id}
+                >
+                  {message.role !== "user" && (
+                    <div className="message-avatar">N</div>
+                  )}
+                  <div className="message-content">
+                    <div className="message-meta">
+                      <strong>{message.role === "user" ? "You" : "NEXUS"}</strong>
+                      <span>{displayTime(message.created_at)}</span>
+                    </div>
+                    <div className="message-bubble">{message.content}</div>
+                  </div>
+                  {message.role === "user" && <div className="user-avatar">Y</div>}
+                </article>
+              ))}
+              {sending && (
+                <div className="assistant-thinking">
+                  <div className="message-avatar">N</div>
+                  <div>
+                    <span className="thinking-dots"><i /><i /><i /></span>
+                    <span className="thinking-label">NEXUS is thinking</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {error && <div className="error-banner" role="alert">{error}</div>}
+
+        <div className="composer-wrap">
+          <form className="composer" onSubmit={handleSubmit}>
+            <textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              placeholder="Message NEXUS..."
+              rows={1}
+              maxLength={20000}
+              aria-label="Message NEXUS"
+            />
+            <div className="composer-bottom">
+              <span className="composer-hint">Enter to send · Shift + Enter for a new line</span>
+              <button
+                className="send-button"
+                type="submit"
+                disabled={!draft.trim() || sending}
+                aria-label="Send message"
+              >
+                {sending ? "…" : "↑"}
+              </button>
+            </div>
+          </form>
+          <p className="disclaimer">
+            NEXUS can make mistakes. Review important information before acting on it.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
