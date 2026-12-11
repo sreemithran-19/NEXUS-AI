@@ -1,9 +1,13 @@
 """Request and response schemas for persistent chat."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+ProviderName = Literal["openai", "claude", "perplexity"]
 
 
 class ConversationCreate(BaseModel):
@@ -20,6 +24,7 @@ class ConversationCreate(BaseModel):
 
 class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=20000)
+    provider: ProviderName | None = None
 
     @field_validator("content")
     @classmethod
@@ -53,10 +58,26 @@ class ConversationDetail(ConversationRead):
     messages: list[MessageRead]
 
 
+class ProviderStatus(BaseModel):
+    id: ProviderName
+    name: str
+    configured: bool
+    default: bool = False
+
+
+class CitationRead(BaseModel):
+    url: str
+    title: str | None = None
+    snippet: str | None = None
+    date: str | None = None
+
+
 class SendMessageResponse(BaseModel):
     conversation_id: UUID
     user_message: MessageRead
     assistant_message: MessageRead
+    provider: ProviderName
     model: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    citations: list[CitationRead] = Field(default_factory=list)
