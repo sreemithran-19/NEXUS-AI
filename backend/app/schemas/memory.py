@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 MemoryCategory = Literal[
@@ -64,6 +64,12 @@ class MemoryUpdate(BaseModel):
     def normalize_project_key(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
 
+    @model_validator(mode="after")
+    def reject_null_required_patch_fields(self):
+        for field_name in ("title", "content", "category", "status", "confidence"):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null.")
+        return self
 
 class MemoryFromMessageCreate(BaseModel):
     title: str | None = Field(default=None, max_length=180)
