@@ -1,19 +1,20 @@
-"""Persistent conversation and chat endpoints."""
+"""Persistent conversation and multi-provider chat endpoints."""
 
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.database.connection import get_db_session
-from app.providers.base import ProviderConfigurationError, ProviderError
-from app.providers.dependencies import get_model_provider
-from app.providers.base import ModelProvider
+from app.providers.base import ModelProvider, ProviderConfigurationError, ProviderError
+from app.providers.dependencies import get_provider_registry, get_provider_status
 from app.schemas.chat import (
     ConversationCreate,
     ConversationDetail,
     ConversationRead,
     MessageCreate,
+    ProviderStatus,
     SendMessageResponse,
 )
 from app.services.chat_service import (
@@ -23,11 +24,17 @@ from app.services.chat_service import (
     send_message,
 )
 
-router = APIRouter(prefix="/conversations", tags=["conversations"])
+router = APIRouter(tags=["chat"])
+
+
+@router.get("/providers", response_model=list[ProviderStatus], summary="List AI providers")
+async def list_providers_endpoint() -> list[dict[str, object]]:
+    """Return available provider names and configuration status only."""
+    return get_provider_status()
 
 
 @router.post(
-    "",
+    "/conversations",
     response_model=ConversationRead,
     status_code=status.HTTP_201_CREATED,
     summary="Create a conversation",
@@ -39,7 +46,11 @@ async def create_conversation_endpoint(
     return await create_conversation(session, payload.title)
 
 
-@router.get("", response_model=list[ConversationRead], summary="List conversations")
+@router.get(
+    "/conversations",
+    response_model=list[ConversationRead],
+    summary="List conversations",
+)
 async def list_conversations_endpoint(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -49,7 +60,7 @@ async def list_conversations_endpoint(
 
 
 @router.get(
-    "/{conversation_id}",
+    "/conversations/{conversation_id}",
     response_model=ConversationDetail,
     summary="Get a conversation with its messages",
 )
@@ -64,16 +75,21 @@ async def get_conversation_endpoint(
 
 
 @router.post(
-    "/{conversation_id}/messages",
+    "/conversations/{conversation_id}/messages",
     response_model=SendMessageResponse,
-    summary="Send a message and generate an assistant reply",
+    summary="Send a message with the selected AI provider",
 )
 async def send_message_endpoint(
     conversation_id: UUID,
     payload: MessageCreate,
     session: AsyncSession = Depends(get_db_session),
-    provider: ModelProvider = Depends(get_model_provider),
+    registry: dict[str, ModelProvider] = Depends(get_provider_registry),
 ) -> SendMessageResponse:
+    provider_name = payload.provider or get_settings().default_provider
+    provider = registry.get(provider_name)
+    if provider is None:
+        raise HTTPException(status_code=400, detail="The selected AI provider is not available.")
+
     try:
         result = await send_message(session, conversation_id, payload.content, provider)
     except ProviderConfigurationError as exc:
@@ -95,7 +111,9 @@ async def send_message_endpoint(
         conversation_id=conversation_id,
         user_message=user_message,
         assistant_message=assistant_message,
+        provider=provider_name,
         model=reply.model,
         input_tokens=reply.input_tokens,
         output_tokens=reply.output_tokens,
+        citations=reply.citations,
     )
