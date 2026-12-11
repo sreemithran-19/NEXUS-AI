@@ -56,7 +56,11 @@ async def send_message(
     if conversation is None:
         return None
 
-    user_message = Message(role="user", content=content)
+    user_message = Message(
+        role="user",
+        content=content,
+        created_at=datetime.now(timezone.utc),
+    )
     conversation.messages.append(user_message)
     conversation.updated_at = datetime.now(timezone.utc)
     await session.commit()
@@ -73,7 +77,11 @@ async def send_message(
     # leaves that message visible, but never creates a fabricated assistant reply.
     reply = await provider.generate(model_messages)
 
-    assistant_message = Message(role="assistant", content=reply.text)
+    assistant_message = Message(
+        role="assistant",
+        content=reply.text,
+        created_at=datetime.now(timezone.utc),
+    )
     conversation.messages.append(assistant_message)
     conversation.updated_at = datetime.now(timezone.utc)
     await session.commit()
