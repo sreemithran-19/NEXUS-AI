@@ -10,6 +10,7 @@ import {
   listConversations,
   sendMessage,
   listProviders,
+  saveMessageAsMemory,
 } from "@/lib/api";
 import type { ProviderId, ProviderStatus } from "@/lib/api";
 
@@ -30,6 +31,7 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [providerOptions, setProviderOptions] = useState<ProviderStatus[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>("openai");
+  const [savedMessageIds, setSavedMessageIds] = useState<string[]>([]);
 
   async function refreshConversations() {
     const items = await listConversations();
@@ -138,6 +140,18 @@ export default function HomePage() {
       }
     } finally {
       setSending(false);
+    }
+  }
+
+  async function saveToMemory(message: Message) {
+    setError("");
+    try {
+      await saveMessageAsMemory(message.id, { category: "general", status: "tentative" });
+      setSavedMessageIds((current) =>
+        current.includes(message.id) ? current : [...current, message.id]
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save this message.");
     }
   }
 
@@ -265,6 +279,15 @@ export default function HomePage() {
                           </a>
                         ))}
                       </div>
+                    )}
+                    {(message.role === "user" || message.role === "assistant") && (
+                      <button
+                        className="save-memory-action"
+                        onClick={() => void saveToMemory(message)}
+                        disabled={savedMessageIds.includes(message.id)}
+                      >
+                        {savedMessageIds.includes(message.id) ? "Saved to Memory" : "＋ Save to Memory"}
+                      </button>
                     )}
                   </div>
                   {message.role === "user" && <div className="user-avatar">Y</div>}
