@@ -8,7 +8,7 @@ A local-first personal intelligence workspace for project development, learning,
 - **Useful memory, not indiscriminate logging:** save facts, project context, preferences, and decisions with source details and controls to inspect, edit, confirm, archive, and delete.
 - **Semi-autonomous by design:** reading is low-risk; preparing drafts is separate from executing actions; consequential workflow triggers require an explicit click.
 - **Auditable tools:** workflow trigger attempts are recorded. The model cannot choose arbitrary webhook URLs or run arbitrary shell commands.
-- **Local-first:** PostgreSQL is the system of record. pgvector is reserved for a later semantic-retrieval milestone.
+- **Local-first:** PostgreSQL is the system of record, with pgvector available for opt-in semantic memory retrieval.
 
 ## Current implementation
 
@@ -40,14 +40,16 @@ Perplexity uses its Agent API and web-search tool, not the legacy Sonar chat-com
 - Confidence, project key, timestamps, and source provenance
 - Explicit “Save to Memory” action on chat messages
 - Captured messages start as **tentative**; only **confirmed** records are automatically considered for chat context
-- Bounded keyword-based retrieval of up to five matching confirmed records
+- Retrieval of up to five confirmed records using pgvector semantic similarity when explicitly enabled, with keyword matching as fallback
+- Embeddings are generated for new or content-edited memories only when `MEMORY_EMBEDDINGS_ENABLED=true` and `OPENAI_API_KEY` is configured
+- Existing memories without embeddings continue to use keyword matching until edited; tentative and archived records are never added to chat context
 
-Semantic/vector retrieval, automatic memory extraction, project workspaces, voice, multi-agent orchestration, authentication, and scheduled automation are not implemented yet.
+Automatic memory extraction, project workspaces, voice, multi-agent orchestration, authentication, and scheduled automation are not implemented yet.
 
 ## Architecture
 
 - Backend: Python, FastAPI, SQLAlchemy 2 async, Alembic
-- Database: PostgreSQL 16 with pgvector image; current memory matching is lexical rather than vector based
+- Database: PostgreSQL 16 with pgvector and a cosine-similarity HNSW index for semantic memory retrieval
 - Frontend: Next.js, React, TypeScript
 - Provider gateway: OpenAI, Anthropic Claude, Perplexity
 - Workflow connector: allow-listed n8n production webhooks
@@ -85,12 +87,14 @@ In backend/.env, set the same PostgreSQL password in DATABASE_URL. Configure onl
     DEFAULT_PROVIDER=openai
     OPENAI_API_KEY=
     OPENAI_MODEL=
+    MEMORY_EMBEDDINGS_ENABLED=false
+    OPENAI_EMBEDDING_MODEL=text-embedding-3-small
     ANTHROPIC_API_KEY=
     ANTHROPIC_MODEL=
     PERPLEXITY_API_KEY=
     PERPLEXITY_EFFORT=fast
 
-Use API keys issued by the relevant provider's developer platform and a model identifier enabled for that API account. Keep all keys in backend/.env; never place them in the frontend or commit them. Consumer chat subscriptions and API usage/billing are separate.
+Use API keys issued by the relevant provider's developer platform and a model identifier enabled for that API account. Keep all keys in backend/.env; never place them in the frontend or commit them. Consumer chat subscriptions and API usage/billing are separate. Semantic memory is off by default. To enable it, set `MEMORY_EMBEDDINGS_ENABLED=true` and configure `OPENAI_API_KEY`. NEXUS sends saved memory text and each chat query to OpenAI's embeddings API; disable the setting to keep retrieval keyword-only.
 
 For n8n, see docs/n8n-setup.md. The integration is disabled until N8N_ENABLED=true and at least one named webhook is registered.
 
@@ -163,6 +167,6 @@ This is a local single-user development version and does not yet implement login
 2. OpenAI, Claude, Perplexity providers — implemented; credentials configured by the user
 3. n8n webhook trigger and audit integration — implemented; requires an existing published n8n workflow
 4. Inspectable memory CRUD and confirmed-only chat context — implemented
-5. Vector/semantic memory, project spaces, and memory summarization — next
+5. Opt-in pgvector semantic memory with keyword fallback — implemented; project spaces and memory summarization remain next
 6. Controlled multi-agent orchestration and approvals
 7. Voice, recurring automation, and PWA/desktop clients
