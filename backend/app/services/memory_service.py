@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import MemoryItem, Message
@@ -148,6 +148,45 @@ async def update_memory(
 async def delete_memory(session: AsyncSession, memory: MemoryItem) -> None:
     await session.delete(memory)
     await session.commit()
+
+
+async def reindex_missing_memory_embeddings(
+    session: AsyncSession,
+    limit: int = 25,
+) -> dict[str, int]:
+    """Generate embeddings for an explicit, bounded batch of older memories."""
+    result = await session.execute(
+        select(MemoryItem)
+        .where(MemoryItem.embedding.is_(None))
+        .order_by(MemoryItem.updated_at.desc())
+        .limit(limit)
+    )
+    records = list(result.scalars().all())
+    attempted = 0
+    embedded = 0
+
+    for memory in records:
+        attempted += 1
+        vector = await embed_text(
+            _memory_embedding_text(memory.title, memory.content, memory.project_key)
+        )
+        if vector is None:
+            # Stop the batch after the first failed request instead of
+            # repeatedly calling a provider that may be unavailable.
+            break
+        memory.embedding = vector
+        embedded += 1
+
+    if embedded:
+        await session.commit()
+
+    remaining_result = await session.execute(
+        select(func.count())
+        .select_from(MemoryItem)
+        .where(MemoryItem.embedding.is_(None))
+    )
+    remaining = int(remaining_result.scalar_one())
+    return {"attempted": attempted, "embedded": embedded, "remaining": remaining}
 
 
 async def _retrieve_lexical_memories(
