@@ -18,6 +18,14 @@ def test_high_impact_request_is_flagged():
     plan = classify_request("Deploy to production and publish publicly")
     assert plan.risk_level == "high"
 
+def test_negated_high_impact_language_is_not_flagged_as_intent():
+    plan = classify_request("I do not want to deploy to production or publish publicly.")
+    assert plan.risk_level == "low"
+
+def test_negated_build_request_does_not_force_planned_route():
+    plan = classify_request("I don't want to build a project; just explain what an API is.")
+    assert plan.route == "direct"
+
 def test_blank_and_oversized_requests_rejected():
     with pytest.raises(ValueError):
         classify_request("  ")
