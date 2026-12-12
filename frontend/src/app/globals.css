@@ -267,6 +267,8 @@ button { cursor: pointer; }
 .memory-search { display: grid; grid-template-columns: minmax(180px, 1fr) 160px 140px auto; gap: 9px; }
 .memory-search .memory-input, .memory-search .memory-select { min-height: 38px; padding: 0 11px; }
 .memory-grid { grid-template-columns: 1.05fr 0.95fr; }
+.memory-heading-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.memory-heading-actions button:disabled { cursor: not-allowed; opacity: 0.45; }
 .memory-list { display: flex; flex-direction: column; gap: 9px; max-height: 760px; overflow-y: auto; }
 .memory-item { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,0.02); }
 .memory-item.selected { border-color: rgba(169, 156, 255, 0.42); background: rgba(143, 124, 240, 0.075); }
