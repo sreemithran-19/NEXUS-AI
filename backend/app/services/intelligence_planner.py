@@ -6,8 +6,8 @@ MAX_PLAN_STEPS = 6
 MAX_TASK_CHARS = 20000
 
 _NEGATION_PATTERN = re.compile(
-    r"\\b(?:not|never|avoid|without|don't|do not|doesn't|didn't|won't|can't)\\b"
-    r"(?:\\W+\\w+){0,4}\\W*$",
+    r"\b(?:not|never|avoid|without|don't|do not|doesn't|didn't|won't|can't)\b"
+    r"(?:\W+\w+){0,4}\W*$",
     re.IGNORECASE,
 )
 
