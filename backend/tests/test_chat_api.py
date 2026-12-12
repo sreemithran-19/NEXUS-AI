@@ -132,6 +132,12 @@ async def test_provider_failure_preserves_user_message_without_fake_reply(
     assert messages[0]["role"] == "user"
     assert messages[0]["content"] == "This should be saved"
 
+    runs = await api_client.get(f"/api/conversations/{conversation_id}/intelligence-runs")
+    assert runs.status_code == 200
+    assert len(runs.json()) == 1
+    assert runs.json()[0]["status"] == "failed"
+    assert runs.json()[0]["finished_at"] is not None
+
 
 @pytest.mark.asyncio
 async def test_unknown_provider_is_rejected(api_client: AsyncClient) -> None:
