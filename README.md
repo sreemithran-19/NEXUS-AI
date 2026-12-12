@@ -42,6 +42,7 @@ Perplexity uses its Agent API and web-search tool, not the legacy Sonar chat-com
 - Captured messages start as **tentative**; only **confirmed** records are automatically considered for chat context
 - Retrieval of up to five confirmed records using pgvector semantic similarity when explicitly enabled, with keyword matching as fallback
 - Embeddings are generated for new or content-edited memories only when `MEMORY_EMBEDDINGS_ENABLED=true` and `OPENAI_API_KEY` is configured
+- “Index existing” in the Memory page backfills older records in bounded batches
 - Existing memories without embeddings continue to use keyword matching until edited; tentative and archived records are never added to chat context
 
 Automatic memory extraction, project workspaces, voice, multi-agent orchestration, authentication, and scheduled automation are not implemented yet.
@@ -154,6 +155,7 @@ GitHub Actions also checks PostgreSQL migrations, backend tests, frontend type-c
 | GET | /api/memories | Search/filter memory |
 | POST | /api/memories | Create memory |
 | POST | /api/memories/from-message/{id} | Save a chat message as tentative memory |
+| POST | /api/memories/reindex | Backfill missing memory embeddings in a bounded batch |
 | PATCH | /api/memories/{id} | Edit/confirm/archive memory |
 | DELETE | /api/memories/{id} | Permanently delete memory |
 
