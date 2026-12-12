@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import MemoryItem, Message
 from app.schemas.memory import MemoryCreate, MemoryFromMessageCreate, MemoryUpdate
+from app.services.embedding_service import embed_text
 
 _STOP_WORDS = {
     "about", "after", "again", "also", "and", "are", "been", "before",
@@ -18,9 +19,19 @@ _STOP_WORDS = {
     "those", "through", "using", "very", "what", "when", "where", "which",
     "while", "with", "would", "your",
 }
+MAX_COSINE_DISTANCE = 0.65
+
+
+def _memory_embedding_text(title: str, content: str, project_key: str | None) -> str:
+    """Build stable text from the memory fields that affect its meaning."""
+    project = f"Project: {project_key}. " if project_key else ""
+    return f"{project}Title: {title}. Content: {content}"[:12000]
 
 
 async def create_memory(session: AsyncSession, payload: MemoryCreate) -> MemoryItem:
+    embedding = await embed_text(
+        _memory_embedding_text(payload.title, payload.content, payload.project_key)
+    )
     memory = MemoryItem(
         title=payload.title,
         content=payload.content,
@@ -29,6 +40,7 @@ async def create_memory(session: AsyncSession, payload: MemoryCreate) -> MemoryI
         confidence=payload.confidence,
         project_key=payload.project_key,
         source_type="manual",
+        embedding=embedding,
     )
     session.add(memory)
     await session.commit()
@@ -61,17 +73,20 @@ async def create_memory_from_message(
     if len(normalized_content) > 76 and title == normalized_content[:76]:
         title = title.rstrip() + "…"
 
+    project_key = payload.project_key.strip() if payload.project_key else None
+    embedding = await embed_text(_memory_embedding_text(title, normalized_content[:12000], project_key))
     memory = MemoryItem(
         title=title[:180],
         content=normalized_content[:12000],
         category=payload.category,
         status=payload.status,
         confidence=payload.confidence,
-        project_key=payload.project_key.strip() if payload.project_key else None,
+        project_key=project_key,
         source_type="conversation",
         source_label=f"Captured from conversation {message.conversation_id}",
         source_conversation_id=message.conversation_id,
         source_message_id=message.id,
+        embedding=embedding,
     )
     session.add(memory)
     await session.commit()
@@ -100,11 +115,7 @@ async def list_memories(
         statement = statement.where(MemoryItem.status == status)
     if project_key:
         statement = statement.where(MemoryItem.project_key == project_key.strip())
-    statement = (
-        statement.order_by(MemoryItem.updated_at.desc())
-        .limit(limit)
-        .offset(offset)
-    )
+    statement = statement.order_by(MemoryItem.updated_at.desc()).limit(limit).offset(offset)
     result = await session.execute(statement)
     return list(result.scalars().all())
 
@@ -119,8 +130,15 @@ async def update_memory(
     memory: MemoryItem,
     payload: MemoryUpdate,
 ) -> MemoryItem:
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
         setattr(memory, field, value)
+
+    if {"title", "content", "project_key"} & updates.keys():
+        memory.embedding = await embed_text(
+            _memory_embedding_text(memory.title, memory.content, memory.project_key)
+        )
+
     memory.updated_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(memory)
@@ -132,12 +150,11 @@ async def delete_memory(session: AsyncSession, memory: MemoryItem) -> None:
     await session.commit()
 
 
-async def retrieve_relevant_memories(
+async def _retrieve_lexical_memories(
     session: AsyncSession,
     query: str,
-    limit: int = 5,
+    limit: int,
 ) -> list[MemoryItem]:
-    """Retrieve confirmed records by a bounded lexical match; no vector search yet."""
     tokens = [
         token
         for token in re.findall(r"[a-zA-Z0-9_-]{4,}", query.lower())
@@ -150,9 +167,7 @@ async def retrieve_relevant_memories(
     matches = []
     for token in tokens:
         pattern = f"%{token}%"
-        matches.extend(
-            [MemoryItem.title.ilike(pattern), MemoryItem.content.ilike(pattern)]
-        )
+        matches.extend([MemoryItem.title.ilike(pattern), MemoryItem.content.ilike(pattern)])
         matches.append(MemoryItem.project_key.ilike(pattern))
 
     statement = (
@@ -164,6 +179,53 @@ async def retrieve_relevant_memories(
     )
     result = await session.execute(statement)
     return list(result.scalars().all())
+
+
+async def retrieve_relevant_memories(
+    session: AsyncSession,
+    query: str,
+    limit: int = 5,
+) -> list[MemoryItem]:
+    """Prefer pgvector semantic matches, then fill gaps with lexical matches."""
+    if limit <= 0 or not query.strip():
+        return []
+
+    query_embedding = await embed_text(query)
+    is_postgres = session.get_bind().dialect.name == "postgresql"
+
+    if query_embedding is not None and is_postgres:
+        distance = MemoryItem.embedding.cosine_distance(query_embedding)
+        statement = (
+            select(MemoryItem)
+            .where(MemoryItem.status == "confirmed")
+            .where(MemoryItem.embedding.is_not(None))
+            .where(distance <= MAX_COSINE_DISTANCE)
+            .order_by(distance)
+            .limit(limit)
+        )
+        result = await session.execute(statement)
+        semantic_matches = list(result.scalars().all())
+        if len(semantic_matches) >= limit:
+            return semantic_matches
+
+        lexical_matches = await _retrieve_lexical_memories(
+            session,
+            query,
+            limit=limit,
+        )
+        seen_ids = {item.id for item in semantic_matches}
+        combined = list(semantic_matches)
+        for item in lexical_matches:
+            if item.id not in seen_ids:
+                combined.append(item)
+                seen_ids.add(item.id)
+            if len(combined) >= limit:
+                break
+        return combined
+
+    # SQLite tests and deployments without configured embeddings use the
+    # same bounded lexical behavior as the earlier NEXUS memory milestone.
+    return await _retrieve_lexical_memories(session, query, limit)
 
 
 def format_memory_context(memories: list[MemoryItem]) -> str:
