@@ -11,7 +11,7 @@ from app.database.base import Base
 from app.database.connection import get_db_session
 from app.database.models import Conversation, Message
 from app.main import app
-from app.services.memory_service import retrieve_relevant_memories
+from app.services.memory_service import reindex_missing_memory_embeddings, retrieve_relevant_memories
 
 
 @pytest_asyncio.fixture
@@ -178,3 +178,37 @@ async def test_memory_rejects_blank_and_null_required_updates(
     )
     assert blank.status_code == 422
     assert null_content.status_code == 422
+
+
+
+@pytest.mark.asyncio
+async def test_memory_embeddings_can_be_backfilled_in_bounded_batches(
+    api_client: AsyncClient,
+    test_session_factory,
+    monkeypatch,
+) -> None:
+    first = await api_client.post(
+        "/api/memories",
+        json={"title": "First record", "content": "A saved project decision."},
+    )
+    second = await api_client.post(
+        "/api/memories",
+        json={"title": "Second record", "content": "A saved learning note."},
+    )
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    async def fake_embed_text(value: str):
+        assert value.startswith("Title:")
+        return [0.25] * 1536
+
+    import app.services.memory_service as memory_service
+
+    monkeypatch.setattr(memory_service, "embed_text", fake_embed_text)
+
+    async with test_session_factory() as session:
+        first_batch = await reindex_missing_memory_embeddings(session, limit=1)
+        second_batch = await reindex_missing_memory_embeddings(session, limit=1)
+
+    assert first_batch == {"attempted": 1, "embedded": 1, "remaining": 1}
+    assert second_batch == {"attempted": 1, "embedded": 1, "remaining": 0}
