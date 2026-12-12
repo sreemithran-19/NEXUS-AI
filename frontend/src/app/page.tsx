@@ -10,9 +10,10 @@ import {
   listConversations,
   sendMessage,
   listProviders,
+  listIntelligenceRuns,
   saveMessageAsMemory,
 } from "@/lib/api";
-import type { ProviderId, ProviderStatus } from "@/lib/api";
+import type { IntelligenceRun, ProviderId, ProviderStatus } from "@/lib/api";
 
 function displayTime(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -32,6 +33,7 @@ export default function HomePage() {
   const [providerOptions, setProviderOptions] = useState<ProviderStatus[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>("openai");
   const [savedMessageIds, setSavedMessageIds] = useState<string[]>([]);
+  const [latestIntelligenceRun, setLatestIntelligenceRun] = useState<IntelligenceRun | null>(null);
 
   async function refreshConversations() {
     const items = await listConversations();
@@ -43,8 +45,12 @@ export default function HomePage() {
     setMessages([]);
     setError("");
     try {
-      const conversation = await getConversation(id);
+      const [conversation, runs] = await Promise.all([
+        getConversation(id),
+        listIntelligenceRuns(id),
+      ]);
       setMessages(conversation.messages);
+      setLatestIntelligenceRun(runs[0] ?? null);
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Could not load conversation."
@@ -71,8 +77,14 @@ export default function HomePage() {
         if (preferredProvider) setSelectedProvider(preferredProvider.id);
         if (items.length > 0) {
           setActiveId(items[0].id);
-          const detail = await getConversation(items[0].id);
-          if (!cancelled) setMessages(detail.messages);
+          const [detail, runs] = await Promise.all([
+            getConversation(items[0].id),
+            listIntelligenceRuns(items[0].id),
+          ]);
+          if (!cancelled) {
+            setMessages(detail.messages);
+            setLatestIntelligenceRun(runs[0] ?? null);
+          }
         }
       } catch (reason) {
         if (!cancelled) {
@@ -96,6 +108,7 @@ export default function HomePage() {
   async function startNewConversation() {
     setActiveId(null);
     setMessages([]);
+    setLatestIntelligenceRun(null);
     setDraft("");
     setError("");
   }
@@ -123,6 +136,18 @@ export default function HomePage() {
         result.user_message,
         result.assistant_message,
       ]);
+      setLatestIntelligenceRun({
+        run_id: result.intelligence_run_id,
+        request_type: result.intelligence_plan.request_type,
+        complexity: result.intelligence_plan.complexity,
+        risk_level: result.intelligence_plan.risk_level,
+        route: result.intelligence_plan.route,
+        status: "completed",
+        plan: result.intelligence_plan,
+        outcome_summary: "Assistant response generated; no external tools were executed.",
+        created_at: new Date().toISOString(),
+        finished_at: new Date().toISOString(),
+      });
       setDraft("");
       await refreshConversations();
     } catch (reason) {
@@ -131,8 +156,12 @@ export default function HomePage() {
       );
       if (conversationId) {
         try {
-          const detail = await getConversation(conversationId);
+          const [detail, runs] = await Promise.all([
+            getConversation(conversationId),
+            listIntelligenceRuns(conversationId),
+          ]);
           setMessages(detail.messages);
+          setLatestIntelligenceRun(runs[0] ?? null);
           await refreshConversations();
         } catch {
           // Keep the original error visible.
@@ -301,6 +330,39 @@ export default function HomePage() {
                     <span className="thinking-label">NEXUS is thinking</span>
                   </div>
                 </div>
+              )}
+              {latestIntelligenceRun && (
+                <section className="intelligence-trace" aria-label="Latest intelligence run">
+                  <div className="intelligence-trace-header">
+                    <div>
+                      <span className="intelligence-trace-kicker">NEXUS INTELLIGENCE TRACE</span>
+                      <h2>{latestIntelligenceRun.route === "planned" ? "Planned workflow" : "Direct response"}</h2>
+                    </div>
+                    <span className={`trace-status trace-status-${latestIntelligenceRun.status}`}>
+                      {latestIntelligenceRun.status}
+                    </span>
+                  </div>
+                  <div className="trace-metadata">
+                    <span>Complexity: <strong>{latestIntelligenceRun.complexity}</strong></span>
+                    <span>Risk signal: <strong>{latestIntelligenceRun.risk_level}</strong></span>
+                    <span>Type: <strong>{latestIntelligenceRun.request_type.replace("_", " ")}</strong></span>
+                  </div>
+                  {latestIntelligenceRun.plan.steps.length > 0 && (
+                    <ol className="trace-steps">
+                      {latestIntelligenceRun.plan.steps.map((step) => (
+                        <li key={step.id}>
+                          <strong>{step.title}</strong>
+                          <span>{step.purpose}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  <p className="trace-rationale">{latestIntelligenceRun.plan.rationale}</p>
+                  <p className="trace-outcome">
+                    {latestIntelligenceRun.outcome_summary ?? "Run outcome is being recorded."}
+                  </p>
+                  <small>Planning metadata only — no external tools were executed.</small>
+                </section>
               )}
             </div>
           )}
