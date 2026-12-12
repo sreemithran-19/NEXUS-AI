@@ -121,3 +121,38 @@ async def send_message_endpoint(
         intelligence_plan=intelligence_plan.to_dict(),
         intelligence_run_id=intelligence_run_id,
     )
+
+
+@router.get(
+    "/conversations/{conversation_id}/intelligence-runs",
+    summary="List inspectable intelligence runs for a conversation",
+)
+async def list_intelligence_runs_endpoint(
+    conversation_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+) -> list[dict[str, object]]:
+    conversation = await get_conversation(session, conversation_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    result = await session.execute(
+        select(IntelligenceRun)
+        .where(IntelligenceRun.conversation_id == conversation_id)
+        .order_by(IntelligenceRun.created_at.desc())
+        .limit(50)
+    )
+    runs = result.scalars().all()
+    return [
+        {
+            "run_id": str(run.id),
+            "request_type": run.request_type,
+            "complexity": run.complexity,
+            "risk_level": run.risk_level,
+            "route": run.route,
+            "status": run.status,
+            "plan": run.plan,
+            "outcome_summary": run.outcome_summary,
+            "created_at": run.created_at.isoformat(),
+            "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+        }
+        for run in runs
+    ]
