@@ -5,11 +5,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.database.connection import get_db_session
 from app.schemas.memory import (
     MemoryCreate,
     MemoryFromMessageCreate,
     MemoryRead,
+    MemoryReindexRead,
     MemoryUpdate,
 )
 from app.services.memory_service import (
@@ -18,6 +20,7 @@ from app.services.memory_service import (
     delete_memory,
     get_memory,
     list_memories,
+    reindex_missing_memory_embeddings,
     update_memory,
 )
 
@@ -55,6 +58,34 @@ async def create_memory_from_message_endpoint(
             detail="Conversation message was not found or cannot be saved as memory.",
         )
     return memory
+
+
+@router.post(
+    "/reindex",
+    response_model=MemoryReindexRead,
+    summary="Generate embeddings for older memory records",
+)
+async def reindex_memories_endpoint(
+    limit: int = Query(default=25, ge=1, le=100),
+    session: AsyncSession = Depends(get_db_session),
+) -> MemoryReindexRead:
+    settings = get_settings()
+    if not settings.memory_embeddings_enabled:
+        raise HTTPException(
+            status_code=409,
+            detail="Enable MEMORY_EMBEDDINGS_ENABLED in backend/.env to index memories.",
+        )
+    if not settings.openai_api_key:
+        raise HTTPException(
+            status_code=409,
+            detail="Configure OPENAI_API_KEY in backend/.env to index memories.",
+        )
+    if session.get_bind().dialect.name != "postgresql":
+        raise HTTPException(
+            status_code=409,
+            detail="Semantic memory indexing requires the PostgreSQL pgvector database.",
+        )
+    return await reindex_missing_memory_embeddings(session, limit=limit)
 
 
 @router.get("", response_model=list[MemoryRead], summary="List and search memories")
