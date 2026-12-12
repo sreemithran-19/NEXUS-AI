@@ -59,7 +59,7 @@ def classify_request(content: str) -> IntelligencePlan:
     }
     risk = "low"
     for level, terms in risk_terms.items():
-        if any(term in lower for term in terms):
+        if any(_has_unnegated_phrase(lower, term) for term in terms):
             risk = level
             break
 
