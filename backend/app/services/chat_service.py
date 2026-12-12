@@ -49,19 +49,22 @@ async def send_message(session: AsyncSession, conversation_id: UUID, content: st
     await session.commit()
     await session.refresh(user_message)
 
-    history = conversation.messages[-MAX_CONTEXT_MESSAGES:]
-    model_messages = [ChatInput(role=item.role, content=item.content) for item in history
-                      if item.role in {"system", "user", "assistant"}]
-    memories = await retrieve_relevant_memories(session, content)
-    memory_context = format_memory_context(memories)
-    if memory_context:
-        model_messages.insert(0, ChatInput(role="system", content=memory_context))
-
     try:
+        history = conversation.messages[-MAX_CONTEXT_MESSAGES:]
+        model_messages = [
+            ChatInput(role=item.role, content=item.content)
+            for item in history
+            if item.role in {"system", "user", "assistant"}
+        ]
+        memories = await retrieve_relevant_memories(session, content)
+        memory_context = format_memory_context(memories)
+        if memory_context:
+            model_messages.insert(0, ChatInput(role="system", content=memory_context))
+
         reply = await provider.generate(model_messages)
     except Exception:
         run.status = "failed"
-        run.outcome_summary = "Provider did not return a response."
+        run.outcome_summary = "Context preparation or provider generation failed."
         run.finished_at = datetime.now(timezone.utc)
         await session.commit()
         raise
