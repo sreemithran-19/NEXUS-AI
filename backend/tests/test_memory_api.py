@@ -212,3 +212,17 @@ async def test_memory_embeddings_can_be_backfilled_in_bounded_batches(
 
     assert first_batch == {"attempted": 1, "embedded": 1, "remaining": 1}
     assert second_batch == {"attempted": 1, "embedded": 1, "remaining": 0}
+
+
+
+@pytest.mark.asyncio
+async def test_memory_api_does_not_expose_internal_embedding_vectors(
+    api_client: AsyncClient,
+) -> None:
+    created = await api_client.post(
+        "/api/memories",
+        json={"title": "Private vector", "content": "Internal embedding data stays backend-only."},
+    )
+
+    assert created.status_code == 201
+    assert "embedding" not in created.json()
