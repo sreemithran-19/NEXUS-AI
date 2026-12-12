@@ -27,6 +27,7 @@ async def test_embed_text_returns_expected_vector_with_configured_key():
     settings = Settings(
         openai_api_key="test-key",
         openai_embedding_model="text-embedding-3-small",
+        memory_embeddings_enabled=True,
     )
 
     result = await embed_text("A saved project fact", settings=settings, client=client)
@@ -50,7 +51,7 @@ async def test_embed_text_skips_when_api_key_is_missing():
 @pytest.mark.asyncio
 async def test_embed_text_rejects_wrong_dimension_vectors():
     client = FakeEmbeddingClient([0.1] * 8)
-    settings = Settings(openai_api_key="test-key")
+    settings = Settings(openai_api_key="test-key", memory_embeddings_enabled=True)
 
     result = await embed_text("A saved project fact", settings=settings, client=client)
 
