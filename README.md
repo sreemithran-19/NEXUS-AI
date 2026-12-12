@@ -172,3 +172,17 @@ This is a local single-user development version and does not yet implement login
 5. Opt-in pgvector semantic memory with keyword fallback — implemented; project spaces and memory summarization remain next
 6. Controlled multi-agent orchestration and approvals
 7. Voice, recurring automation, and PWA/desktop clients
+
+
+## Central Intelligence Engine (Phase 3 v1)
+
+The chat API now classifies each incoming request before provider generation. Simple questions stay on the direct-answer route; broader build/research/design requests receive a bounded, inspectable plan with acceptance criteria and explicit limits. Each chat cycle persists an intelligence run linked to its conversation.
+
+- Chat response includes `intelligence_plan` and `intelligence_run_id`.
+- Retrieve run history with `GET /api/conversations/{conversation_id}/intelligence-runs`.
+- Plans are deterministic and currently use transparent lexical signals.
+- Risk labels are informational metadata, not permission grants or a substitute for safety checks.
+- This version makes one provider call and does not execute tools or delegate to specialist agents.
+- Apply the new database migration with `alembic upgrade head` from the backend environment.
+
+See [Phase 3 implementation notes](docs/phase-3-intelligence-engine.md).
