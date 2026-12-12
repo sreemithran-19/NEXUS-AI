@@ -23,7 +23,11 @@ async def embed_text(
 ) -> list[float] | None:
     """Return a fixed-size embedding, or None when embeddings are unavailable."""
     resolved_settings = settings or get_settings()
-    if not resolved_settings.openai_api_key or not text.strip():
+    if (
+        not resolved_settings.memory_embeddings_enabled
+        or not resolved_settings.openai_api_key
+        or not text.strip()
+    ):
         return None
 
     owns_client = client is None
