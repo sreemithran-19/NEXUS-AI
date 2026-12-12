@@ -193,6 +193,12 @@ export type MemoryDraft = {
   project_key: string | null;
 };
 
+export type MemoryReindexResult = {
+  attempted: number;
+  embedded: number;
+  remaining: number;
+};
+
 export function listMemories(filters: {
   q?: string;
   category?: string;
@@ -205,6 +211,12 @@ export function listMemories(filters: {
   }
   const query = params.toString();
   return request<MemoryRecord[]>(`/memories${query ? `?${query}` : ""}`);
+}
+
+export function reindexMissingMemories(limit = 25): Promise<MemoryReindexResult> {
+  return request<MemoryReindexResult>(`/memories/reindex?limit=${limit}`, {
+    method: "POST",
+  });
 }
 
 export function createMemory(payload: MemoryDraft): Promise<MemoryRecord> {
