@@ -43,7 +43,7 @@ Perplexity uses its Agent API and web-search tool, not the legacy Sonar chat-com
 - Retrieval of up to five confirmed records using pgvector semantic similarity when explicitly enabled, with keyword matching as fallback
 - Embeddings are generated for new or content-edited memories only when `MEMORY_EMBEDDINGS_ENABLED=true` and `OPENAI_API_KEY` is configured
 - “Index existing” in the Memory page backfills older records in bounded batches
-- Existing memories without embeddings continue to use keyword matching until edited; tentative and archived records are never added to chat context
+- Existing memories without embeddings continue to use keyword matching until edited or indexed with the Memory page action; tentative and archived records are never added to chat context
 
 Automatic memory extraction, project workspaces, voice, multi-agent orchestration, authentication, and scheduled automation are not implemented yet.
 
