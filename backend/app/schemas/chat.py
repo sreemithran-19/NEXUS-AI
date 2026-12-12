@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator\nfrom app.schemas.intelligence import IntelligencePlanRead
 
 
 ProviderName = Literal["openai", "claude", "perplexity"]
