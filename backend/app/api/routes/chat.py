@@ -2,11 +2,13 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status\nfrom sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.database.connection import get_db_session\nfrom app.database.models import IntelligenceRun
+from app.database.connection import get_db_session
+from app.database.models import IntelligenceRun
 from app.providers.base import ModelProvider, ProviderConfigurationError, ProviderError
 from app.providers.dependencies import get_provider_registry, get_provider_status
 from app.schemas.chat import (
