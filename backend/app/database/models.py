@@ -119,7 +119,7 @@ class MemoryItem(Base):
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.75)
     project_key: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     embedding: Mapped[list[float] | None] = mapped_column(
-        Vector(1536).with_variant(JSON(), "sqlite"), nullable=True
+        Vector(1536).with_variant(JSON(none_as_null=True), "sqlite"), nullable=True
     )
     source_type: Mapped[str] = mapped_column(String(16), nullable=False, default="manual")
     source_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
