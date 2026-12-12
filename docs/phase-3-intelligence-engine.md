@@ -24,3 +24,10 @@
 
 ## Validation
 Run backend tests with python -m pytest -q from the backend directory and check migrations against a disposable PostgreSQL database. This increment is backend-only.
+
+
+## Latest Phase 3 hardening
+- The chat workspace now displays the latest persisted intelligence trace, including route, complexity, risk signal, plan steps, status, and outcome summary.
+- The trace is planning metadata only. It does not represent specialist execution, a safety approval, or external tool activity.
+- Request-signal matching ignores clear nearby negation (for example, "I do not want to deploy") to reduce false-positive risk and planning labels.
+- CI covers backend tests, PostgreSQL migration application, frontend TypeScript checking, and production build.
