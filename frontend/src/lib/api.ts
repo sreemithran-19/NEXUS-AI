@@ -34,6 +34,35 @@ export type ConversationDetail = Conversation & {
   messages: Message[];
 };
 
+export type IntelligencePlan = {
+  request_type: "direct" | "multi_step";
+  complexity: "low" | "medium" | "high";
+  risk_level: "low" | "elevated" | "high";
+  route: "direct" | "planned";
+  rationale: string;
+  steps: Array<{
+    id: string;
+    title: string;
+    purpose: string;
+    depends_on: string[];
+  }>;
+  acceptance_criteria: string[];
+  limits: Record<string, number>;
+};
+
+export type IntelligenceRun = {
+  run_id: string;
+  request_type: string;
+  complexity: string;
+  risk_level: string;
+  route: string;
+  status: "running" | "completed" | "failed";
+  plan: IntelligencePlan;
+  outcome_summary: string | null;
+  created_at: string;
+  finished_at: string | null;
+};
+
 export type SendMessageResult = {
   conversation_id: string;
   user_message: Message;
@@ -43,6 +72,8 @@ export type SendMessageResult = {
   input_tokens: number | null;
   output_tokens: number | null;
   citations: Citation[];
+  intelligence_plan: IntelligencePlan;
+  intelligence_run_id: string;
 };
 
 const API_BASE_URL = (
@@ -113,6 +144,10 @@ export function sendMessage(
     method: "POST",
     body: JSON.stringify({ content, provider }),
   });
+}
+
+export function listIntelligenceRuns(id: string): Promise<IntelligenceRun[]> {
+  return request<IntelligenceRun[]>(`/conversations/${id}/intelligence-runs`);
 }
 
 
