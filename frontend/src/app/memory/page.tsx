@@ -9,6 +9,7 @@ import {
   createMemory,
   deleteMemory,
   listMemories,
+  reindexMissingMemories,
   updateMemory,
 } from "@/lib/api";
 
@@ -47,6 +48,7 @@ export default function MemoryPage() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -109,6 +111,22 @@ export default function MemoryPage() {
       await loadMemories();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Memory search failed.");
+    }
+  }
+
+  async function handleReindex() {
+    setError("");
+    setNotice("");
+    setReindexing(true);
+    try {
+      const result = await reindexMissingMemories(25);
+      setNotice(
+        `Indexed ${result.embedded} of ${result.attempted} attempted memories. ${result.remaining} record(s) still need indexing.`
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not index existing memories.");
+    } finally {
+      setReindexing(false);
     }
   }
 
@@ -252,7 +270,12 @@ export default function MemoryPage() {
                 <h2>Saved records</h2>
                 <p>{memories.length} record{memories.length === 1 ? "" : "s"} in this view</p>
               </div>
-              <button className="text-action" onClick={() => void loadMemories()}>Refresh</button>
+              <div className="memory-heading-actions">
+                <button className="text-action" onClick={() => void handleReindex()} disabled={reindexing}>
+                  {reindexing ? "Indexing..." : "Index existing"}
+                </button>
+                <button className="text-action" onClick={() => void loadMemories()}>Refresh</button>
+              </div>
             </div>
 
             {loading ? (
@@ -403,7 +426,7 @@ export default function MemoryPage() {
         </div>
 
         <p className="memory-footnote">
-          Only confirmed memories are automatically supplied as relevant chat context. Search currently uses keyword matching; semantic vector retrieval is a later enhancement.
+          Only confirmed memories are supplied as relevant chat context. Semantic retrieval uses OpenAI embeddings only when MEMORY_EMBEDDINGS_ENABLED=true and OPENAI_API_KEY is configured. Use “Index existing” to process older records in batches; keyword matching remains the fallback.
         </p>
       </section>
     </main>
