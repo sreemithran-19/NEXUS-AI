@@ -1,8 +1,24 @@
 """Deterministic, bounded request classification and planning for NEXUS."""
+import re
 from dataclasses import asdict, dataclass
 
 MAX_PLAN_STEPS = 6
 MAX_TASK_CHARS = 20000
+
+_NEGATION_PATTERN = re.compile(
+    r"\\b(?:not|never|avoid|without|don't|do not|doesn't|didn't|won't|can't)\\b"
+    r"(?:\\W+\\w+){0,4}\\W*$",
+    re.IGNORECASE,
+)
+
+
+def _has_unnegated_phrase(text: str, phrase: str) -> bool:
+    """Ignore a signal when it is immediately preceded by a clear negation."""
+    for match in re.finditer(re.escape(phrase), text, flags=re.IGNORECASE):
+        preceding = text[max(0, match.start() - 60):match.start()]
+        if not _NEGATION_PATTERN.search(preceding):
+            return True
+    return False
 
 @dataclass(frozen=True)
 class PlanStep:
@@ -51,8 +67,8 @@ def classify_request(content: str) -> IntelligencePlan:
                     "analyze", "research", "compare", "plan", "integrate", "deploy")
     multi_terms = ("step by step", "complete project", "end to end", "full system",
                    "architecture", "workflow", "multiple", "phase")
-    action_hits = sum(1 for term in action_terms if term in lower)
-    multi_hit = any(term in lower for term in multi_terms)
+    action_hits = sum(1 for term in action_terms if _has_unnegated_phrase(lower, term))
+    multi_hit = any(_has_unnegated_phrase(lower, term) for term in multi_terms)
     long_request = len(text) > 420
     complex_request = action_hits >= 2 or multi_hit or long_request
 
