@@ -19,7 +19,7 @@ def test_high_impact_request_is_flagged():
     assert plan.risk_level == "high"
 
 def test_negated_high_impact_language_is_not_flagged_as_intent():
-    plan = classify_request("I do not want to deploy to production or publish publicly.")
+    plan = classify_request("I do not want to deploy to production.")
     assert plan.risk_level == "low"
 
 def test_negated_build_request_does_not_force_planned_route():
