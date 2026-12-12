@@ -5,7 +5,7 @@
 - FastAPI application and health endpoint
 - Environment-based settings and logging
 - SQLAlchemy 2 async session layer and Alembic migrations
-- PostgreSQL and pgvector Docker Compose service
+- PostgreSQL and pgvector Docker Compose service, including vector-backed memory storage
 - Conversation, Message, AutomationExecution, and MemoryItem models
 - Provider-independent request/response contract
 - OpenAI Responses API adapter
@@ -14,7 +14,7 @@
 - Provider registry and safe configuration-status endpoint
 - Persistent chat API and responsive Next.js workspace
 - n8n webhook allow-list, explicit trigger endpoint, and execution audit history
-- Memory CRUD, conversation-message capture, and confirmed-only context retrieval
+- Memory CRUD, conversation-message capture, confirmed-only context retrieval, and opt-in OpenAI embeddings
 
 The service currently has a single local development user model. Authentication and per-user isolation must be implemented before exposing it beyond localhost.
 
@@ -22,7 +22,7 @@ The service currently has a single local development user model. Authentication 
 
 1. Client selects a provider and sends a message to FastAPI.
 2. Backend loads bounded conversation history (up to 20 messages).
-3. Memory service performs bounded lexical matching across confirmed records only.
+3. Memory service embeds the query when semantic memory is explicitly enabled, searches confirmed vectors in PostgreSQL, and fills gaps with bounded lexical matches. Without embeddings or on SQLite, it uses lexical matching.
 4. Relevant memory is prepended as explicitly labelled reference context.
 5. Provider adapter maps the request to the selected provider's API.
 6. User and assistant messages, plus research citations where available, are persisted.
@@ -63,11 +63,12 @@ A memory record includes:
 - confidence from 0 to 1
 - optional project key
 - source type, source label, source conversation ID, and source message ID
+- optional 1536-dimensional embedding vector
 - created and updated timestamps
 
 A chat message can be saved explicitly. Duplicate saves of the same message resolve to the existing memory record. New records default to tentative. Only confirmed records enter automatic context retrieval; archived and tentative records remain inspectable but are excluded.
 
-Retrieval currently uses bounded lexical/keyword matching and returns up to five confirmed records. The context text tells the model that stored memory is reference data, not instructions. Embeddings, pgvector nearest-neighbor search, automatic extraction/summarization, conflict detection, expiry, and memory approval suggestions are not yet implemented.
+Retrieval returns up to five confirmed records. When `MEMORY_EMBEDDINGS_ENABLED=true` and `OPENAI_API_KEY` is configured, NEXUS embeds new memories and content edits using the configured OpenAI embedding model, stores 1536-dimensional vectors, and uses pgvector cosine distance with an HNSW index. Keyword matches fill any remaining slots. If embeddings are disabled, unavailable, or fail, retrieval falls back to bounded lexical matching. Embeddings are off by default because saved memory content and each chat query are sent to OpenAI's embeddings API when enabled. Existing records without vectors remain keyword-searchable until edited. The context text tells the model that stored memory is reference data, not instructions. Automatic extraction/summarization, conflict detection, expiry, and memory approval suggestions remain future work.
 
 ## Action permission levels
 
