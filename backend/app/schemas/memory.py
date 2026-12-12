@@ -71,6 +71,7 @@ class MemoryUpdate(BaseModel):
                 raise ValueError(f"{field_name} cannot be null.")
         return self
 
+
 class MemoryFromMessageCreate(BaseModel):
     title: str | None = Field(default=None, max_length=180)
     category: MemoryCategory = "general"
@@ -95,3 +96,9 @@ class MemoryRead(BaseModel):
     source_message_id: UUID | None
     created_at: datetime
     updated_at: datetime
+
+
+class MemoryReindexRead(BaseModel):
+    attempted: int
+    embedded: int
+    remaining: int
