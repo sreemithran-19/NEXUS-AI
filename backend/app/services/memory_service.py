@@ -229,8 +229,20 @@ async def retrieve_relevant_memories(
     if limit <= 0 or not query.strip():
         return []
 
-    query_embedding = await embed_text(query)
     is_postgres = session.get_bind().dialect.name == "postgresql"
+    has_confirmed_vectors = False
+    if is_postgres:
+        vector_result = await session.execute(
+            select(MemoryItem.id)
+            .where(MemoryItem.status == "confirmed")
+            .where(MemoryItem.embedding.is_not(None))
+            .limit(1)
+        )
+        has_confirmed_vectors = vector_result.scalar_one_or_none() is not None
+
+    # Avoid sending a query to the embedding API until at least one confirmed
+    # memory has a vector that can be compared against it.
+    query_embedding = await embed_text(query) if has_confirmed_vectors else None
 
     if query_embedding is not None and is_postgres:
         distance = MemoryItem.embedding.cosine_distance(query_embedding)
