@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from pgvector.sqlalchemy import Vector
 
 from app.database.base import Base
 
@@ -117,6 +118,9 @@ class MemoryItem(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="tentative", index=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.75)
     project_key: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(1536).with_variant(JSON(), "sqlite"), nullable=True
+    )
     source_type: Mapped[str] = mapped_column(String(16), nullable=False, default="manual")
     source_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     source_conversation_id: Mapped[uuid.UUID | None] = mapped_column(
