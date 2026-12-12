@@ -106,7 +106,7 @@ async def send_message_endpoint(
     if result is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
-    user_message, assistant_message, reply = result
+    user_message, assistant_message, reply, intelligence_plan, intelligence_run_id = result
     return SendMessageResponse(
         conversation_id=conversation_id,
         user_message=user_message,
@@ -116,4 +116,6 @@ async def send_message_endpoint(
         input_tokens=reply.input_tokens,
         output_tokens=reply.output_tokens,
         citations=reply.citations,
+        intelligence_plan=intelligence_plan.to_dict(),
+        intelligence_run_id=intelligence_run_id,
     )
